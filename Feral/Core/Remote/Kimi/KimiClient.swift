@@ -35,14 +35,6 @@ final class KimiClient: RemoteAPI, @unchecked Sendable {
     // MARK: - HTTP
 
     private func deviceBase(origin: String) throws -> URL {
-        if server.isKimiDirect {
-            guard let normalized = RemoteServer.normalizedOrigin(origin),
-                  let url = URL(string: normalized)
-            else {
-                throw RemoteError("Kimi 直连地址无效。")
-            }
-            return url
-        }
         guard let deviceID = server.deviceID, !deviceID.isEmpty else {
             throw RemoteError("这台 Kimi 设备缺少 device id，请重新添加。")
         }
@@ -59,7 +51,8 @@ final class KimiClient: RemoteAPI, @unchecked Sendable {
         method: String = "GET",
         query: [URLQueryItem] = [],
         body: Data? = nil,
-        origin: String? = nil
+        origin: String? = nil,
+        contentType: String? = nil
     ) async throws -> (Data, Int) {
         let base = try deviceBase(origin: origin ?? server.url)
         var components = URLComponents(
@@ -70,39 +63,24 @@ final class KimiClient: RemoteAPI, @unchecked Sendable {
             throw RemoteError("Kimi 请求地址无效。")
         }
 
-        let token = try await bearerToken(forceRefresh: false)
-        var result = try await send(url: url, method: method, body: body, token: token)
-        if result.1 == 401, !server.isKimiDirect {
-            let refreshed = try await bearerToken(forceRefresh: true)
-            result = try await send(url: url, method: method, body: body, token: refreshed)
-        }
-        return result
-    }
-
-    private func bearerToken(forceRefresh: Bool) async throws -> String {
-        if server.isKimiDirect {
-            guard !server.token.isEmpty else {
-                throw RemoteError("隧道 token 无效或已轮换。", statusCode: 401)
-            }
-            return server.token
-        }
+        var token: String
         do {
-            return try await auth.bearerToken(forceRefresh: forceRefresh)
+            token = try await auth.bearerToken()
         } catch {
             if Self.isCancellation(error) { throw CancellationError() }
             throw Self.unauthorized(error)
         }
-    }
-
-    private func mapFailure(status: Int, data: Data) -> RemoteError {
-        if server.isKimiDirect, status == 401 {
-            return RemoteError(
-                "隧道 token 无效或已轮换。",
-                statusCode: 401,
-                code: KimiError.envelopeCode(data)
-            )
+        var result = try await send(url: url, method: method, body: body, token: token, contentType: contentType)
+        if result.1 == 401 {
+            do {
+                token = try await auth.bearerToken(forceRefresh: true)
+            } catch {
+                if Self.isCancellation(error) { throw CancellationError() }
+                throw Self.unauthorized(error)
+            }
+            result = try await send(url: url, method: method, body: body, token: token, contentType: contentType)
         }
-        return KimiError.map(status: status, data: data)
+        return result
     }
 
     func envelope<T: Decodable>(
@@ -120,7 +98,7 @@ final class KimiClient: RemoteAPI, @unchecked Sendable {
               envelope.code == 0,
               let payload = envelope.data
         else {
-            throw mapFailure(status: status, data: data)
+            throw KimiError.map(status: status, data: data)
         }
         return payload
     }
@@ -136,7 +114,7 @@ final class KimiClient: RemoteAPI, @unchecked Sendable {
             path, method: method, query: query, body: body, origin: origin
         )
         guard status == 200 else {
-            throw mapFailure(status: status, data: data)
+            throw KimiError.map(status: status, data: data)
         }
         return data
     }
@@ -149,22 +127,22 @@ final class KimiClient: RemoteAPI, @unchecked Sendable {
     ) async throws {
         let (data, status) = try await perform(path, method: method, body: body, origin: origin)
         guard status == 200 else {
-            throw mapFailure(status: status, data: data)
+            throw KimiError.map(status: status, data: data)
         }
         if let code = KimiError.envelopeCode(data), code != 0 {
-            throw mapFailure(status: status, data: data)
+            throw KimiError.map(status: status, data: data)
         }
     }
 
     private func send(
-        url: URL, method: String, body: Data?, token: String
+        url: URL, method: String, body: Data?, token: String, contentType: String?
     ) async throws -> (Data, Int) {
         var request = URLRequest(url: url)
         request.httpMethod = method
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         if let body {
             request.httpBody = body
-            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            request.setValue(contentType ?? "application/json", forHTTPHeaderField: "Content-Type")
         }
         do {
             let (data, response) = try await session.data(for: request)
@@ -174,10 +152,10 @@ final class KimiClient: RemoteAPI, @unchecked Sendable {
         } catch let error as URLError where error.code == .cancelled {
             throw CancellationError()
         } catch let error as URLError where error.code == .timedOut {
-            let message = server.isKimiDirect
-                ? "Kimi 请求超时，请检查直连隧道连接。"
-                : "Kimi 请求超时（relay 限制约 30 秒）。"
-            throw RemoteError(message, urlErrorCode: error.code.rawValue)
+            throw RemoteError(
+                "Kimi 请求超时（relay 限制约 30 秒）。",
+                urlErrorCode: error.code.rawValue
+            )
         } catch let error as URLError {
             throw RemoteError(error.localizedDescription, urlErrorCode: error.code.rawValue)
         }
