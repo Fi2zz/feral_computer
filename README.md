@@ -4,6 +4,8 @@
 
 <h1 align="center">Feral</h1>
 
+> **Computer-only 分支说明**：`feat/computer-only` 分支已移除本地 Chat 模式、会话 SwiftData、LLM 运行时与搜索，启动即 Computer 远程接管；Remote 复用的输入条、图片附件和 Markdown 组件继续保留。下文产品介绍保留自主干的双模式文档，仅作背景参考。
+
 <p align="center">
   <strong>把 AI 编程助手装进口袋。</strong><br>
   原生 iPhone 客户端 · Chat 随时问 · Computer 远程接管<br>

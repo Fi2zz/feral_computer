@@ -29,11 +29,6 @@ packages:
   Mantis:
     url: ssh://git@github.com/guoyingtao/Mantis-spm.git
     exactVersion: "3.1.1"
-  Swiftus:
-    # https 被墙时走 SSH：SPM 底层是 git，靠全局 `insteadOf` 把 https 重写成 ssh。
-    url: ssh://git@github.com/Fi2zz/swiftus.git
-    # 0.1.8 起按语义化版本引用；只取按需产品，见 targets。
-    exactVersion: "0.1.8"
   MarkdownUI:
     # GFM 渲染：表格、引用、任务列表、代码块结构都由它解析。
     url: ssh://git@github.com/gonzalezreal/swift-markdown-ui.git
@@ -75,17 +70,6 @@ targets:
         product: AlertToast
       - package: Mantis
         product: Mantis
-      # 只取按需产品，跳过伞产品 Swiftus（它会把 Yams/CYaml 和 SwiftusTasks.Task 一起带进来）。
-      - package: Swiftus
-        product: SwiftusCore
-      - package: Swiftus
-        product: SwiftusFoundation
-      - package: Swiftus
-        product: SwiftusCredentials
-      - package: Swiftus
-        product: SwiftusLLM
-      - package: Swiftus
-        product: SwiftusAgent
       - package: MarkdownUI
         product: MarkdownUI
       - package: Highlightr

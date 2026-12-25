@@ -3,7 +3,6 @@ import XCTest
 final class RemoteMonitorUITests: XCTestCase {
     func testComputersMoveToSettings() {
         let app = XCUIApplication()
-        app.launchArguments = ["-feral.home.mode", "chat"]
         app.launch()
 
         let more = app.buttons["home.more"]

@@ -1,5 +1,4 @@
 import Foundation
-import SwiftusLLM
 import UIKit
 
 /// 发送前还在输入条里的附件，尚未落库。
@@ -41,11 +40,6 @@ enum PendingAttachment: Identifiable, Equatable {
     var image: UIImage? {
         guard case .image(_, let data, _) = self else { return nil }
         return UIImage(data: data)
-    }
-
-    var llmImage: LlmImage? {
-        guard case .image(_, let data, let mimeType) = self else { return nil }
-        return LlmImage(mimeType: mimeType, base64Data: data.base64EncodedString())
     }
 
     /// 拼进 user message 的文本块。

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 双模式主页：Chat 会话列表 / Computer 会话列表。
+/// 根页面入口（Computer-only 分支仅保留远程电脑模式）。
 struct RootView: View {
     var body: some View {
         HomeView()

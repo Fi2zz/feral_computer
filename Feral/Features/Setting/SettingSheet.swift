@@ -2,11 +2,8 @@ import FeralSharedCore
 import AlertToast
 import SwiftUI
 
-/// 设置页：按账号 / 密钥 / 电脑 / 存储分段展示。
+/// 设置页：按 Kimi 账号 / 语音密钥 / 电脑 / 远程存储分段展示。
 struct SettingSheet: View {
-    let onAuthChanged: () -> Void
-
-    // 已配对电脑；抽屉不再管理，统一收在这里。
     let computers: [RemoteServer]
     let computerStatuses: [String: RemoteComputerStatusStore.Status]
     let currentComputerID: String?
@@ -14,17 +11,12 @@ struct SettingSheet: View {
     let onRemoveComputer: (RemoteServer) -> Void
     let onAddComputer: (RemoteServer) -> Void
     let onRefreshComputers: () -> Void
-    /// 聊天数据清理要读写 SwiftData，直接交给设置页。
-    let store: ChatStore?
 
     @Environment(\.dismiss) private var dismiss
 
     @State private var pane: Pane = .account
-    /// 登录/退出后递增，让用量区重新读取凭据。
-    @State private var authEpoch = 0
     @State private var kimiAuthEpoch = 0
     @State private var isShowingPairing = false
-    @State private var isShowingChatCleanup = false
     @State private var isShowingToast = false
     @State private var toastText = ""
 
@@ -33,28 +25,6 @@ struct SettingSheet: View {
         case keys = "密钥"
         case computers = "电脑"
         case storage = "存储"
-    }
-
-    init(
-        onAuthChanged: @escaping () -> Void,
-        computers: [RemoteServer],
-        computerStatuses: [String: RemoteComputerStatusStore.Status],
-        currentComputerID: String?,
-        onSelectComputer: @escaping (RemoteServer) -> Void,
-        onRemoveComputer: @escaping (RemoteServer) -> Void,
-        onAddComputer: @escaping (RemoteServer) -> Void,
-        onRefreshComputers: @escaping () -> Void,
-        store: ChatStore?
-    ) {
-        self.onAuthChanged = onAuthChanged
-        self.computers = computers
-        self.computerStatuses = computerStatuses
-        self.currentComputerID = currentComputerID
-        self.onSelectComputer = onSelectComputer
-        self.onRemoveComputer = onRemoveComputer
-        self.onAddComputer = onAddComputer
-        self.onRefreshComputers = onRefreshComputers
-        self.store = store
     }
 
     var body: some View {
@@ -70,13 +40,10 @@ struct SettingSheet: View {
                     .labelsHidden()
                     .accessibilityIdentifier("settings.pane")
                 }
-                // 分段控件直接贴在页面底色上，不要 Form 默认的白色卡片。
                 .listRowBackground(Color.clear)
 
                 switch pane {
                 case .account:
-                    OpenCodeAuthSection(onSignedIn: authChanged, onSignedOut: authChanged)
-                    OpenCodeUsageSection(reloadToken: authEpoch)
                     Section("Kimi Code") {
                         KimiLoginView(onChanged: {
                             onRefreshComputers()
@@ -119,10 +86,7 @@ struct SettingSheet: View {
                         onAdd: { isShowingPairing = true }
                     )
                 case .storage:
-                    StorageSettingsSection(
-                        store: store,
-                        isShowingChatCleanup: $isShowingChatCleanup
-                    )
+                    StorageSettingsSection()
                 }
             }
             .navigationTitle("设置")
@@ -139,11 +103,6 @@ struct SettingSheet: View {
                 RemotePairingView(onDevicesChanged: onRefreshComputers) { server in
                     onAddComputer(server)
                     isShowingPairing = false
-                }
-            }
-            .sheet(isPresented: $isShowingChatCleanup) {
-                if let store {
-                    ChatDataCleanupView(store: store)
                 }
             }
             .toast(isPresenting: $isShowingToast, duration: 2) {
@@ -163,12 +122,5 @@ struct SettingSheet: View {
     private func showToast(_ message: String) {
         toastText = message
         isShowingToast = true
-    }
-
-    // MARK: - 动作
-
-    private func authChanged() {
-        authEpoch += 1
-        onAuthChanged()
     }
 }
