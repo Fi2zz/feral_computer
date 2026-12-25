@@ -92,3 +92,8 @@
 ### 跟进：分段按钮等高（已完成）
 
 原生 segmented `Picker` 忽略 `.frame(height:)`，分段按钮仍 32pt。改用自定义 `ComputerProviderSegmentedControl`（胶囊外框、保留 `home.provider.segmented` 标识与分段按钮文案），分段按钮 `.frame(height: 44)`。UI 高度断言实测 32 vs 44 RED → 44 vs 44 GREEN，切换选中态同步通过。
+
+
+### 跟进：恢复液态玻璃与胶囊造型（已完成）
+
+去掉圆角矩形描边底，恢复与旧 `ModeSegmentedControl` 一致的 `Capsule` + `.glassSurface(in: Capsule(), interactive: true)` 与内部滑动选中 `Capsule`；内层视觉 pill 用 `padding(3)` 内缩以保持按钮自身 44pt 高度。模拟器截图核对顶栏胶囊玻璃与左右圆形玻璃按钮同高齐平，`ComputerOnlyHomeUITests` 4/4 通过。
