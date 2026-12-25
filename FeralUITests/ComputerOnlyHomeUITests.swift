@@ -12,4 +12,15 @@ final class ComputerOnlyHomeUITests: XCTestCase {
         XCTAssertFalse(app.buttons["home.mode.chat"].exists)
         XCTAssertFalse(app.buttons["home.mode.computer"].exists)
     }
+
+    func testAccountSettingsKeepOpenCodeUsage() {
+        let app = XCUIApplication()
+        app.launch()
+
+        app.buttons["home.more"].tap()
+        app.buttons["设置"].tap()
+
+        XCTAssertTrue(app.segmentedControls["settings.pane"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.segmentedControls["opencode.usage.mode"].waitForExistence(timeout: 3))
+    }
 }

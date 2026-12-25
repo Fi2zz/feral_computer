@@ -15,6 +15,7 @@ struct SettingSheet: View {
     @Environment(\.dismiss) private var dismiss
 
     @State private var pane: Pane = .account
+    @State private var authEpoch = 0
     @State private var kimiAuthEpoch = 0
     @State private var isShowingPairing = false
     @State private var isShowingToast = false
@@ -44,6 +45,8 @@ struct SettingSheet: View {
 
                 switch pane {
                 case .account:
+                    OpenCodeAuthSection(onSignedIn: authChanged, onSignedOut: authChanged)
+                    OpenCodeUsageSection(reloadToken: authEpoch)
                     Section("Kimi Code") {
                         KimiLoginView(onChanged: {
                             onRefreshComputers()
@@ -117,6 +120,10 @@ struct SettingSheet: View {
         return KimiDeviceAdminPolicy.resolvedCurrentDeviceID(
             currentComputerID: currentComputerID, primary: stored, fallback: computers
         )
+    }
+
+    private func authChanged() {
+        authEpoch += 1
     }
 
     private func showToast(_ message: String) {

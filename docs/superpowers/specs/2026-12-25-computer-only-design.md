@@ -11,7 +11,7 @@
 - `HomeView` 只管理 `ComputerHomeModel`：直接展示 `ComputerRootView`，根页顶栏只放远程搜索与原来的「更多」菜单（设置、电脑控制、Catch Up、归档、诊断、刷新、切换电脑）。
 - 连接前台可见策略改为 `RemoteConnectionPolicy.isVisible(sceneActive:)`，不再引用 `HomeMode`；删除 `ModeSegmentedControl.swift`（含 `HomeMode`）。
 - `SettingSheet` 保留 4 个分段标签（账号、密钥、电脑、存储，`settings.pane` 标识不变）：
-  - 账号：仅 Kimi 登录、AGENTS.md、设备管理、用量（移除 OpenCode OAuth/用量）。
+  - 账号：OpenCode 登录、OpenCode 订阅与模型用量（后按用户补充要求保留）+ Kimi 登录、AGENTS.md、设备管理、用量。
   - 密钥：DeepSeek Key（Remote 语音/TTS 仍需）。
   - 电脑：远程电脑管理（不变）。
   - 存储：仅远程缓存大小与清理，移除聊天数据清理。

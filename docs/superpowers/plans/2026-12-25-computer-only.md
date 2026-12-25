@@ -73,3 +73,10 @@
 
 - [x] README 顶部增加 Computer-only 分支说明；复核 `project.yml`、无残留 Chat 入口、无未预期生成文件。
 - [x] 跑最终 build + 保留单测；fresh reviewer 只读审查 diff；处理后更新 ledger。
+
+
+### Task 5: 保留 OpenCode 账号与订阅/模型用量（用户补充，已完成）
+
+- 恢复 `OpenCodeAuth`、`OpenCodeUsage`、`OpenCodeKeychain`（沿用原 service/account）与 4 个设置源文件及 2 个单测文件。
+- `OpenCodeUsageSection` 内置原 OpenCode Go 模型标题映射，不依赖已删 `ChatProvider`；`SettingSheet` 账号段恢复 OpenCode 区块。
+- TDD 验证：单测 RED（缺类型）→ 45/45 GREEN；UI RED（缺 `opencode.usage.mode`）→ 全量 UI 验证 4/4 GREEN。
