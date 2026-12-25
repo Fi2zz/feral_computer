@@ -104,20 +104,12 @@ struct HomeView: View {
     }
 
     private var providerPicker: some View {
-        Picker(
-            "电脑类型",
+        ComputerProviderSegmentedControl(
             selection: Binding(
                 get: { computer.selectedProvider },
                 set: { computer.selectProvider($0) }
             )
-        ) {
-            ForEach(ComputerProviderSwitch.orderedProviders, id: \.self) { provider in
-                Text(ComputerProviderSwitch.title(for: provider)).tag(provider)
-            }
-        }
-        .pickerStyle(.segmented)
-        .labelsHidden()
-        .accessibilityIdentifier("home.provider.segmented")
+        )
     }
 
     private var moreMenu: some View {

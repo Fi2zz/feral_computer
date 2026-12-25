@@ -28,7 +28,7 @@ final class ComputerOnlyHomeUITests: XCTestCase {
         let app = XCUIApplication()
         app.launch()
 
-        let segmented = app.segmentedControls["home.provider.segmented"]
+        let segmented = app.descendants(matching: .any)["home.provider.segmented"]
         XCTAssertTrue(segmented.waitForExistence(timeout: 5))
         let kimi = segmented.buttons["Kimi Code"]
         let openCode = segmented.buttons["Opencode"]
@@ -42,5 +42,26 @@ final class ComputerOnlyHomeUITests: XCTestCase {
         kimi.tap()
         XCTAssertTrue(kimi.isSelected)
         XCTAssertFalse(openCode.isSelected)
+    }
+
+    func testProviderSegmentButtonsMatchToolbarButtonHeights() {
+        let app = XCUIApplication()
+        app.launch()
+
+        let search = app.buttons["remote.search"]
+        let more = app.buttons["home.more"]
+        XCTAssertTrue(search.waitForExistence(timeout: 5))
+        XCTAssertTrue(more.exists)
+
+        let segmented = app.descendants(matching: .any)["home.provider.segmented"]
+        XCTAssertTrue(segmented.waitForExistence(timeout: 5))
+        let kimi = segmented.buttons["Kimi Code"]
+        let openCode = segmented.buttons["Opencode"]
+        XCTAssertTrue(kimi.exists)
+        XCTAssertTrue(openCode.exists)
+
+        XCTAssertEqual(kimi.frame.height, search.frame.height, accuracy: 0.5, "kimi=\(kimi.frame.height), search=\(search.frame.height), more=\(more.frame.height), control=\(segmented.frame.height)")
+        XCTAssertEqual(openCode.frame.height, search.frame.height, accuracy: 0.5, "opencode=\(openCode.frame.height), search=\(search.frame.height), more=\(more.frame.height), control=\(segmented.frame.height)")
+        XCTAssertEqual(kimi.frame.height, more.frame.height, accuracy: 0.5, "kimi=\(kimi.frame.height), more=\(more.frame.height)")
     }
 }

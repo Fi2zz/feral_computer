@@ -87,3 +87,8 @@
 - 顶栏中间加入分段控件（标识 `home.provider.segmented`），顺序与文案固定为 `Kimi Code`、`Opencode`。
 - `ComputerHomeModel` 增加 `selectedProvider` / `selectProvider(_:)`：优先切回该 provider 上次选过的电脑，无记录取第一台；未配置该 provider 时清空 store 并由 `RemoteStoreLifecycle` 断开旧连接；外部 `select` / 初始 `start` 同步分段。
 - TDD：UI 先 RED（无 `home.provider.segmented`）→ 3 个 `ComputerOnlyHomeUITests` 全绿；模型测试 4/4 绿；排除基线偶发 Remote 生命周期套件后单测 840/840 通过。
+
+
+### 跟进：分段按钮等高（已完成）
+
+原生 segmented `Picker` 忽略 `.frame(height:)`，分段按钮仍 32pt。改用自定义 `ComputerProviderSegmentedControl`（胶囊外框、保留 `home.provider.segmented` 标识与分段按钮文案），分段按钮 `.frame(height: 44)`。UI 高度断言实测 32 vs 44 RED → 44 vs 44 GREEN，切换选中态同步通过。
