@@ -97,8 +97,27 @@ struct HomeView: View {
             .disabled(computer.store == nil)
 
             Spacer(minLength: 8)
+            providerPicker
+            Spacer(minLength: 8)
             moreMenu
         }
+    }
+
+    private var providerPicker: some View {
+        Picker(
+            "电脑类型",
+            selection: Binding(
+                get: { computer.selectedProvider },
+                set: { computer.selectProvider($0) }
+            )
+        ) {
+            ForEach(ComputerProviderSwitch.orderedProviders, id: \.self) { provider in
+                Text(ComputerProviderSwitch.title(for: provider)).tag(provider)
+            }
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .accessibilityIdentifier("home.provider.segmented")
     }
 
     private var moreMenu: some View {

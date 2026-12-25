@@ -23,4 +23,24 @@ final class ComputerOnlyHomeUITests: XCTestCase {
         XCTAssertTrue(app.segmentedControls["settings.pane"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.segmentedControls["opencode.usage.mode"].waitForExistence(timeout: 3))
     }
+
+    func testProviderSegmentedControlSwitchesSegments() {
+        let app = XCUIApplication()
+        app.launch()
+
+        let segmented = app.segmentedControls["home.provider.segmented"]
+        XCTAssertTrue(segmented.waitForExistence(timeout: 5))
+        let kimi = segmented.buttons["Kimi Code"]
+        let openCode = segmented.buttons["Opencode"]
+        XCTAssertTrue(kimi.waitForExistence(timeout: 3))
+        XCTAssertTrue(openCode.exists)
+
+        openCode.tap()
+        XCTAssertTrue(openCode.isSelected)
+        XCTAssertFalse(kimi.isSelected)
+
+        kimi.tap()
+        XCTAssertTrue(kimi.isSelected)
+        XCTAssertFalse(openCode.isSelected)
+    }
 }

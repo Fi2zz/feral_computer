@@ -1,8 +1,8 @@
 import Foundation
 import Observation
 
-/// Home 电脑模式的持久状态：电脑列表、当前选择、连接 store、状态快照和导航栈。
-/// 切换 / 移除电脑时自动清空导航栈，调用方只关心列表本身。
+/// Home 的持久状态：电脑列表、当前 provider / 电脑选择、连接 store、状态快照和导航栈。
+/// 切换电脑或 provider 时自动清空导航栈，调用方只关心选择本身。
 @MainActor
 @Observable
 final class ComputerHomeModel {
@@ -12,8 +12,11 @@ final class ComputerHomeModel {
     private let defaults: UserDefaults
     private(set) var computers: [RemoteServer] = []
     private(set) var currentComputerID: String?
+    private(set) var selectedProvider: RemoteProvider = .kimiCode
     private(set) var store: RemoteMonitorStore?
     let statusStore: RemoteComputerStatusStore
+
+    private var lastComputerIDs: [RemoteProvider: String] = [:]
 
     var path: [RemoteSession] = []
 
@@ -32,10 +35,44 @@ final class ComputerHomeModel {
         ComputerSelection.current(computers: computers, id: currentComputerID)
     }
 
-    /// 启动时读取列表并建立当前电脑的连接。
+    /// 当前 provider 分段下要展示的电脑：当前选中项属于该分段时优先，否则取该分段上次/首台。
+    private var activeComputer: RemoteServer? {
+        if let current = currentComputer, current.provider == selectedProvider {
+            return current
+        }
+        return ComputerProviderSwitch.target(
+            computers: computers,
+            provider: selectedProvider,
+            preferredID: lastComputerIDs[selectedProvider]
+        )
+    }
+
+    /// 启动时读取列表并建立当前电脑的连接；分段跟随初始选中的电脑，默认 Kimi Code。
     func start() {
         load()
+        selectedProvider = currentComputer?.provider ?? .kimiCode
+        if let currentComputer {
+            lastComputerIDs[currentComputer.provider] = currentComputer.id
+        }
         prepareStore()
+    }
+
+    /// 切换 provider 分段：优先切回该 provider 上次选过的电脑，无记录取第一台；未配置则清空连接。
+    func selectProvider(_ provider: RemoteProvider) {
+        selectedProvider = provider
+        load()
+        if let target = ComputerProviderSwitch.target(
+            computers: computers,
+            provider: provider,
+            preferredID: lastComputerIDs[provider]
+        ) {
+            currentComputerID = target.id
+            lastComputerIDs[provider] = target.id
+            persistCurrentComputer()
+        }
+        path = []
+        prepareStore()
+        refreshStatuses()
     }
 
     func select(_ server: RemoteServer) {
@@ -44,6 +81,8 @@ final class ComputerHomeModel {
             // Keychain 刚写入或读取失败时仍保证选中项可见，避免 currentComputer 回退到旧首项。
             computers.append(server)
         }
+        selectedProvider = server.provider
+        lastComputerIDs[server.provider] = server.id
         currentComputerID = server.id
         persistCurrentComputer()
         path = []
@@ -74,7 +113,10 @@ final class ComputerHomeModel {
     /// 重新读取 Keychain 中的电脑列表并同步当前 store（设备管理改名/移除/停用/切换后调用）。
     func reloadComputers() {
         load()
-        if !computers.contains(where: { $0.id == currentComputerID ?? "" }) {
+        if let activeComputer {
+            currentComputerID = activeComputer.id
+            persistCurrentComputer()
+        } else if !computers.contains(where: { $0.id == currentComputerID ?? "" }) {
             currentComputerID = computers.first?.id
             persistCurrentComputer()
         }
@@ -114,6 +156,6 @@ final class ComputerHomeModel {
     }
 
     private func prepareStore() {
-        store = RemoteStoreLifecycle.replace(store, server: currentComputer)
+        store = RemoteStoreLifecycle.replace(store, server: activeComputer)
     }
 }

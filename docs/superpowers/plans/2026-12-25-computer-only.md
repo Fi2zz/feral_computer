@@ -80,3 +80,10 @@
 - 恢复 `OpenCodeAuth`、`OpenCodeUsage`、`OpenCodeKeychain`（沿用原 service/account）与 4 个设置源文件及 2 个单测文件。
 - `OpenCodeUsageSection` 内置原 OpenCode Go 模型标题映射，不依赖已删 `ChatProvider`；`SettingSheet` 账号段恢复 OpenCode 区块。
 - TDD 验证：单测 RED（缺类型）→ 45/45 GREEN；UI RED（缺 `opencode.usage.mode`）→ 全量 UI 验证 4/4 GREEN。
+
+
+### Task 6: Home provider 分段切换电脑（用户补充，已完成）
+
+- 顶栏中间加入分段控件（标识 `home.provider.segmented`），顺序与文案固定为 `Kimi Code`、`Opencode`。
+- `ComputerHomeModel` 增加 `selectedProvider` / `selectProvider(_:)`：优先切回该 provider 上次选过的电脑，无记录取第一台；未配置该 provider 时清空 store 并由 `RemoteStoreLifecycle` 断开旧连接；外部 `select` / 初始 `start` 同步分段。
+- TDD：UI 先 RED（无 `home.provider.segmented`）→ 3 个 `ComputerOnlyHomeUITests` 全绿；模型测试 4/4 绿；排除基线偶发 Remote 生命周期套件后单测 840/840 通过。
