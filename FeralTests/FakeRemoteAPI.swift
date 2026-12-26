@@ -22,6 +22,9 @@ final class FakeRemoteAPI: RemoteAPI, @unchecked Sendable {
         throw RemoteError("no create")
     }
     var renameSessionHandler: (RemoteServer, String, String) async throws -> Void = { _, _, _ in }
+    var moveSessionHandler: (RemoteServer, String, String) async throws -> Void = { _, _, _ in
+        throw RemoteError("no move")
+    }
     var deleteSessionHandler: (RemoteServer, String) async throws -> Void = { _, _ in }
     var archiveSessionHandler: (RemoteServer, String, Bool) async throws -> Void = { _, _, _ in }
     var forkSessionHandler: (RemoteServer, String) async throws -> RemoteSession = { _, _ in
@@ -169,6 +172,10 @@ final class FakeRemoteAPI: RemoteAPI, @unchecked Sendable {
 
     func renameSession(server: RemoteServer, sessionID: String, title: String) async throws {
         try await renameSessionHandler(server, sessionID, title)
+    }
+
+    func moveSession(server: RemoteServer, sessionID: String, directory: String) async throws {
+        try await moveSessionHandler(server, sessionID, directory)
     }
 
     func deleteSession(server: RemoteServer, sessionID: String) async throws {

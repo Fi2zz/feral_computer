@@ -1052,6 +1052,49 @@ final class RemoteMonitorStore {
         }
     }
 
+    /// OpenCode 原生原地转移到目标项目；成功返回 `.success(())`，不写 `sessionActionError` 以免与弹窗双弹。
+    func moveSession(_ session: RemoteSession, to project: RemoteProject) async -> Result<Void, any Error> {
+        do {
+            try await api.moveSession(server: server, sessionID: session.id, directory: project.directory)
+        } catch {
+            return .failure(error)
+        }
+        listRevision &+= 1
+        if let fresh = try? await api.session(server: server, id: session.id), !fresh.projectID.isEmpty {
+            applyMovedOwnership(sessionID: session.id, projectID: fresh.projectID, directory: fresh.directory)
+        } else {
+            applyMovedOwnership(sessionID: session.id, projectID: project.id, directory: project.directory)
+        }
+        cache.saveSessions(sessions)
+        await loadProjects()
+        return .success(())
+    }
+
+    private func applyMovedOwnership(sessionID: String, projectID: String, directory: String) {
+        for index in sessions.indices where sessions[index].id == sessionID {
+            sessions[index].projectID = projectID
+            sessions[index].directory = directory
+        }
+        for index in archivedSessions.indices where archivedSessions[index].id == sessionID {
+            archivedSessions[index].projectID = projectID
+            archivedSessions[index].directory = directory
+        }
+        if var child = subagentSessions[sessionID] {
+            child.directory = directory
+            subagentSessions[sessionID] = child
+        }
+    }
+
+    private func refreshRelocatedSessionAfterEvent(_ sessionID: String) {
+        Task { [weak self] in
+            guard let self, let fresh = try? await self.api.session(server: self.server, id: sessionID),
+                  !fresh.projectID.isEmpty
+            else { return }
+            applyMovedOwnership(sessionID: sessionID, projectID: fresh.projectID, directory: fresh.directory)
+            cache.saveSessions(sessions)
+        }
+    }
+
     func deleteSession(_ session: RemoteSession) async {
         do {
             try await api.deleteSession(server: server, sessionID: session.id)
@@ -3997,6 +4040,7 @@ final class RemoteMonitorStore {
                 child.directory = directory
                 subagentSessions[sessionID] = child
             }
+            refreshRelocatedSessionAfterEvent(sessionID)
         case let .sessionDeleted(sessionID):
             listRevision &+= 1
             let tree = descendantIDs(of: sessionID)

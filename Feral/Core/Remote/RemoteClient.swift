@@ -14,6 +14,7 @@ protocol RemoteAPI: Sendable {
     func projects(server: RemoteServer) async throws -> [RemoteProject]
     func createSession(server: RemoteServer, directory: String) async throws -> RemoteSession
     func renameSession(server: RemoteServer, sessionID: String, title: String) async throws
+    func moveSession(server: RemoteServer, sessionID: String, directory: String) async throws
     func deleteSession(server: RemoteServer, sessionID: String) async throws
     func setArchived(server: RemoteServer, sessionID: String, archived: Bool) async throws
     func forkSession(server: RemoteServer, sessionID: String) async throws -> RemoteSession
@@ -141,6 +142,10 @@ extension RemoteAPI {
 
     func registerProject(server: RemoteServer, root: String, name: String?) async throws -> RemoteProject {
         throw RemoteError("这台电脑不支持预注册项目。")
+    }
+
+    func moveSession(server: RemoteServer, sessionID: String, directory: String) async throws {
+        throw RemoteError("这台电脑不支持转移会话。")
     }
 
     private func parentDirectoryPath(of path: String) -> String? {
@@ -381,6 +386,15 @@ nonisolated struct RemoteClient: RemoteAPI {
         try await send(
             "/api/session/\(sessionID)", method: "PATCH", server: server,
             body: try encode(Body(title: title)), timeout: 60
+        )
+    }
+
+    /// 原地迁移会话目录（非幂等，禁止自动重试）；sessionID 与历史记录不变。
+    func moveSession(server: RemoteServer, sessionID: String, directory: String) async throws {
+        struct Body: Encodable { var directory: String }
+        try await send(
+            "/api/session/\(sessionID)/move", method: "POST", server: server,
+            body: try encode(Body(directory: directory)), timeout: 15
         )
     }
 

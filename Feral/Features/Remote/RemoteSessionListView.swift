@@ -13,6 +13,7 @@ struct RemoteSessionListView: View {
     @State private var browsingFiles: ProjectFiles?
     @State private var renaming: RemoteSession?
     @State private var renameText = ""
+    @State private var movingSession: RemoteSession?
     @State private var deleting: RemoteSession?
     @State private var share: RemoteSharePayload?
     @State private var toast = ChatToastModel()
@@ -357,6 +358,11 @@ struct RemoteSessionListView: View {
                 }
             )
         }
+        .sheet(item: $movingSession) { session in
+            RemoteMoveSessionSheet(store: store, session: session) { project in
+                toast.show("已转移到「\(project.displayName)」")
+            }
+        }
         .sheet(item: $share) { payload in
             if let text = payload.text {
                 RemoteShareSheet(items: [text])
@@ -454,6 +460,16 @@ struct RemoteSessionListView: View {
         } label: {
             Label(store.showsArchived ? "取消归档" : "归档",
                   systemImage: store.showsArchived ? "tray.and.arrow.up" : "archivebox")
+        }
+
+        if store.server.provider == .opencode {
+            Button {
+                movingSession = session
+            } label: {
+                Label("转移到项目…", systemImage: "arrow.right.to.line")
+            }
+            .disabled(store.activeSessionIDs.contains(session.id))
+            .accessibilityIdentifier("remote.moveSessionAction")
         }
 
         Button {
