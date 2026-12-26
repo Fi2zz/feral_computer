@@ -6,6 +6,7 @@ import SwiftUI
 struct QuotaResetCardsView: View {
     let server: RemoteServer
     let displayName: String
+    var embedded = false
     var onQuotaRefreshed: () -> Void = {}
 
     @Environment(\.dismiss) private var dismiss
@@ -36,107 +37,117 @@ struct QuotaResetCardsView: View {
     init(
         server: RemoteServer,
         displayName: String,
+        embedded: Bool = false,
         onQuotaRefreshed: @escaping () -> Void = {}
     ) {
         self.server = server
         self.displayName = displayName
+        self.embedded = embedded
         self.onQuotaRefreshed = onQuotaRefreshed
         self.client = KimiBridgeClient(server: server)
     }
 
     var body: some View {
-        NavigationStack {
-            List {
-                Section {
-                    if loading && page == nil {
-                        HStack(spacing: 8) {
-                            ProgressView().controlSize(.small)
-                            Text("正在读取重置卡…").foregroundStyle(.secondary)
+        if embedded {
+            content
+        } else {
+            NavigationStack { content }
+        }
+    }
+
+    private var content: some View {
+        List {
+            Section {
+                if loading && page == nil {
+                    HStack(spacing: 8) {
+                        ProgressView().controlSize(.small)
+                        Text("正在读取重置卡…").foregroundStyle(.secondary)
+                    }
+                } else if let errorText {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(errorText)
+                            .font(.callout)
+                            .foregroundStyle(.red)
+                        Button("重试") {
+                            _Concurrency.Task { await load() }
                         }
-                    } else if let errorText {
-                        VStack(alignment: .leading, spacing: 8) {
-                            Text(errorText)
-                                .font(.callout)
-                                .foregroundStyle(.red)
-                            Button("重试") {
-                                _Concurrency.Task { await load() }
-                            }
-                            .font(.caption.weight(.semibold))
-                        }
-                    } else if let page {
-                        if page.availableCards.isEmpty {
-                            Text("没有可用的额度重置卡。")
-                                .foregroundStyle(.secondary)
-                        } else {
-                            ForEach(page.availableCards) { card in
-                                cardRow(card, isAvailable: true)
-                            }
+                        .font(.caption.weight(.semibold))
+                    }
+                } else if let page {
+                    if page.availableCards.isEmpty {
+                        Text("没有可用的额度重置卡。")
+                            .foregroundStyle(.secondary)
+                    } else {
+                        ForEach(page.availableCards) { card in
+                            cardRow(card, isAvailable: true)
                         }
                     }
-                } header: {
-                    Text("可用重置卡")
-                } footer: {
-                    Text(KimiQuotaResetCardAvailability.hint(displayName: displayName))
                 }
+            } header: {
+                Text("可用重置卡")
+            } footer: {
+                Text(KimiQuotaResetCardAvailability.hint(displayName: displayName))
+            }
 
-                if let page, !page.historyCards.isEmpty {
-                    Section("历史记录") {
-                        ForEach(page.historyCards) { card in
-                            cardRow(card, isAvailable: false)
-                        }
+            if let page, !page.historyCards.isEmpty {
+                Section("历史记录") {
+                    ForEach(page.historyCards) { card in
+                        cardRow(card, isAvailable: false)
                     }
                 }
             }
-            .navigationTitle("额度重置卡")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
+        }
+        .navigationTitle("额度重置卡")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            if !embedded {
                 ToolbarItem(placement: .cancellationAction) {
                     CloseButton { dismiss() }
                 }
-                ToolbarItem(placement: .topBarTrailing) {
-                    if loading {
-                        ProgressView().controlSize(.small)
-                    } else {
-                        Button {
-                            _Concurrency.Task { await load() }
-                        } label: {
-                            Image(systemName: "arrow.clockwise")
-                        }
-                        .accessibilityLabel("刷新重置卡")
+            }
+            ToolbarItem(placement: .topBarTrailing) {
+                if loading {
+                    ProgressView().controlSize(.small)
+                } else {
+                    Button {
+                        _Concurrency.Task { await load() }
+                    } label: {
+                        Image(systemName: "arrow.clockwise")
                     }
+                    .accessibilityLabel("刷新重置卡")
                 }
             }
-            .task { await load() }
-            .alert(item: $dialog) { dialog in
-                switch dialog {
-                case let .reason(message):
-                    return Alert(
-                        title: Text("暂不可使用"),
-                        message: Text(message),
-                        dismissButton: .default(Text("好"))
-                    )
-                case let .confirm(card):
-                    return Alert(
-                        title: Text("使用这张额度重置卡恢复额度？"),
-                        message: Text(card.cardName),
-                        primaryButton: .default(Text("使用")) {
-                            _Concurrency.Task { await use(card) }
-                        },
-                        secondaryButton: .cancel(Text("取消"))
-                    )
-                case let .success(message):
-                    return Alert(
-                        title: Text(message),
-                        message: nil,
-                        dismissButton: .default(Text("好"))
-                    )
-                case let .error(message):
-                    return Alert(
-                        title: Text("操作失败"),
-                        message: Text(message),
-                        dismissButton: .default(Text("好"))
-                    )
-                }
+        }
+        .task { await load() }
+        .alert(item: $dialog) { dialog in
+            switch dialog {
+            case let .reason(message):
+                return Alert(
+                    title: Text("暂不可使用"),
+                    message: Text(message),
+                    dismissButton: .default(Text("好"))
+                )
+            case let .confirm(card):
+                return Alert(
+                    title: Text("使用这张额度重置卡恢复额度？"),
+                    message: Text(card.cardName),
+                    primaryButton: .default(Text("使用")) {
+                        _Concurrency.Task { await use(card) }
+                    },
+                    secondaryButton: .cancel(Text("取消"))
+                )
+            case let .success(message):
+                return Alert(
+                    title: Text(message),
+                    message: nil,
+                    dismissButton: .default(Text("好"))
+                )
+            case let .error(message):
+                return Alert(
+                    title: Text("操作失败"),
+                    message: Text(message),
+                    dismissButton: .default(Text("好"))
+                )
             }
         }
     }

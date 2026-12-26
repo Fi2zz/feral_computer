@@ -92,7 +92,6 @@ struct KimiUsageSection: View {
 
     @State private var usageReload = 0
     @State private var quotaHost: KimiQuotaCardHost?
-    @State private var showingQuotaCards = false
 
     init(
         reloadToken: Int = 0,
@@ -129,8 +128,13 @@ struct KimiUsageSection: View {
             )
             if let quotaHost {
                 Section {
-                    Button {
-                        showingQuotaCards = true
+                    NavigationLink {
+                        QuotaResetCardsView(
+                            server: quotaHost.server,
+                            displayName: quotaHost.displayName,
+                            embedded: true,
+                            onQuotaRefreshed: { usageReload &+= 1 }
+                        )
                     } label: {
                         Label("查看额度重置卡", systemImage: "ticket")
                     }
@@ -145,23 +149,16 @@ struct KimiUsageSection: View {
         .task(id: quotaTaskKey) {
             await resolveQuotaHost()
         }
-        .sheet(isPresented: $showingQuotaCards) {
-            if let quotaHost {
-                QuotaResetCardsView(
-                    server: quotaHost.server,
-                    displayName: quotaHost.displayName,
-                    onQuotaRefreshed: { usageReload &+= 1 }
-                )
-            }
-        }
     }
 
     private var quotaTaskKey: String {
+        Self.quotaTaskKey(reloadToken: reloadToken, currentComputerID: currentComputerID, servers: kimiServers)
+    }
+
+    static func quotaTaskKey(reloadToken: Int, currentComputerID: String?, servers: [RemoteServer]) -> String {
         [
-            String(reloadToken),
-            String(usageReload),
-            currentComputerID ?? "",
-            kimiServers.map { "\($0.id):\($0.url)" }.joined(separator: ","),
+            String(reloadToken), currentComputerID ?? "",
+            servers.map { "\($0.id):\($0.url)" }.joined(separator: ","),
         ].joined(separator: "|")
     }
 
@@ -187,6 +184,7 @@ struct KimiUsageSection: View {
                 return meta.gates
             }
         )
-        quotaHost = host
+        guard !Task.isCancelled else { return }
+        if let host { quotaHost = host }
     }
 }
