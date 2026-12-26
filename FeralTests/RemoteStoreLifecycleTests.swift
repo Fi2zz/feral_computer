@@ -191,9 +191,10 @@ struct ComputerSingleConnectionTests {
         model.select(b)
         model.select(c)
 
-        let settled = await waitUntil { model.store?.server.id == c.id }
-        #expect(settled)
+        #expect(model.store?.server.id == c.id)
+        await model.store?.activate()
         #expect(apis[a.id]?.stopLiveFinished == true)
         #expect(apis[b.id]?.infoCalls.isEmpty == true)
+        #expect(apis[c.id]?.infoCalls.count == 1)
     }
 }

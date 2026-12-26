@@ -59,7 +59,9 @@ struct RemoteNavigationLifecycleTests {
         let connections = api.infoCalls.count
 
         box.path = [session]
-        await settle()
+        for _ in 0..<200 where api.messagesCalls.isEmpty {
+            try? await Task.sleep(for: .milliseconds(10))
+        }
         #expect(api.messagesCalls == ["s1"])
         box.path = []
         await settle()
