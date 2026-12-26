@@ -10,11 +10,13 @@ final class ComputerHomeModel {
 
     private let serverStore: RemoteServerStore
     private let defaults: UserDefaults
+    private let makeStore: @MainActor (RemoteServer) -> RemoteMonitorStore
     private(set) var computers: [RemoteServer] = []
     private(set) var currentComputerID: String?
     private(set) var selectedProvider: RemoteProvider = .kimiCode
     private(set) var store: RemoteMonitorStore?
     let statusStore: RemoteComputerStatusStore
+    private var pendingDisconnectTask: Task<Void, Never>?
 
     private var lastComputerIDs: [RemoteProvider: String] = [:]
 
@@ -23,11 +25,13 @@ final class ComputerHomeModel {
     init(
         serverStore: RemoteServerStore = RemoteServerStore(),
         defaults: UserDefaults = .standard,
-        statusStore: RemoteComputerStatusStore? = nil
+        statusStore: RemoteComputerStatusStore? = nil,
+        makeStore: @escaping @MainActor (RemoteServer) -> RemoteMonitorStore = { RemoteMonitorStore(server: $0) }
     ) {
         self.serverStore = serverStore
         self.defaults = defaults
         self.statusStore = statusStore ?? RemoteComputerStatusStore()
+        self.makeStore = makeStore
         self.currentComputerID = defaults.string(forKey: Self.currentComputerKey)
     }
 
@@ -72,7 +76,6 @@ final class ComputerHomeModel {
         }
         path = []
         prepareStore()
-        refreshStatuses()
     }
 
     func select(_ server: RemoteServer) {
@@ -87,13 +90,10 @@ final class ComputerHomeModel {
         persistCurrentComputer()
         path = []
         prepareStore()
-        refreshStatuses()
     }
 
     func add(_ server: RemoteServer) {
-        load()
         select(server)
-        refreshStatuses()
     }
 
     func remove(_ server: RemoteServer) {
@@ -107,7 +107,6 @@ final class ComputerHomeModel {
         load()
         path = []
         prepareStore()
-        refreshStatuses()
     }
 
     /// 重新读取 Keychain 中的电脑列表并同步当前 store（设备管理改名/移除/停用/切换后调用）。
@@ -125,8 +124,9 @@ final class ComputerHomeModel {
     }
 
     func refreshStatuses() {
+        let targets = activeComputer.map { [$0] } ?? []
         _Concurrency.Task {
-            await statusStore.refresh(servers: computers)
+            await statusStore.refresh(servers: targets)
         }
     }
 
@@ -156,6 +156,20 @@ final class ComputerHomeModel {
     }
 
     private func prepareStore() {
-        store = RemoteStoreLifecycle.replace(store, server: activeComputer)
+        let target = activeComputer
+        if let current = store, current.server.id == target?.id { return }
+        let oldStore = store
+        let previousBarrier = pendingDisconnectTask
+        oldStore?.beginShutdown()
+        let next = target.map { makeStore($0) }
+        if oldStore != nil || previousBarrier != nil {
+            let barrier = _Concurrency.Task { @MainActor in
+                await previousBarrier?.value
+                await oldStore?.shutdown()
+            }
+            next?.setConnectBarrier(barrier)
+            pendingDisconnectTask = barrier
+        }
+        store = next
     }
 }
