@@ -164,26 +164,6 @@ struct HomeView: View {
             } label: {
                 Label("刷新连接", systemImage: "arrow.clockwise")
             }
-
-            Divider()
-        }
-
-        if !computer.computers.isEmpty {
-            Menu("切换电脑") {
-                ForEach(computer.computers) { server in
-                    Button {
-                        computer.select(server)
-                    } label: {
-                        if server.id == computer.currentComputer?.id {
-                            Label(server.displayName, systemImage: "checkmark")
-                        } else {
-                            Text(server.displayName)
-                        }
-                    }
-                }
-                Divider()
-                Button("管理电脑…") { isShowingSettings = true }
-            }
         }
     }
 }
