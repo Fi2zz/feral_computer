@@ -4,16 +4,31 @@ import SwiftUI
 /// Kimi 账号设备管理：在线设备一键选中切换连接 + 重命名/停用/移除（当前连接设备受保护）。
 struct KimiDeviceManagementView: View {
     let currentDeviceID: String?
+    let computers: [RemoteServer]
+    let computerStatuses: [String: RemoteComputerStatusStore.Status]
+    let currentComputerID: String?
     let onSelectServer: (RemoteServer) -> Void
+    let onRemoveComputer: (RemoteServer) -> Void
+    let onAddComputer: () -> Void
     let onDevicesChanged: () -> Void
 
     init(
         currentDeviceID: String?,
+        computers: [RemoteServer] = [],
+        computerStatuses: [String: RemoteComputerStatusStore.Status] = [:],
+        currentComputerID: String? = nil,
         onSelectServer: @escaping (RemoteServer) -> Void,
+        onRemoveComputer: @escaping (RemoteServer) -> Void = { _ in },
+        onAddComputer: @escaping () -> Void = {},
         onDevicesChanged: @escaping () -> Void = {}
     ) {
         self.currentDeviceID = currentDeviceID
+        self.computers = computers
+        self.computerStatuses = computerStatuses
+        self.currentComputerID = currentComputerID
         self.onSelectServer = onSelectServer
+        self.onRemoveComputer = onRemoveComputer
+        self.onAddComputer = onAddComputer
         self.onDevicesChanged = onDevicesChanged
     }
 
@@ -75,6 +90,17 @@ struct KimiDeviceManagementView: View {
                     }
                 }
             }
+
+            RemoteComputersSettingsSection(
+                title: "已配对电脑",
+                provider: .kimiCode,
+                computers: computers,
+                statuses: computerStatuses,
+                currentComputerID: currentComputerID,
+                onSelect: onSelectServer,
+                onRemove: onRemoveComputer,
+                onAdd: onAddComputer
+            )
         }
         .navigationTitle("Kimi 电脑管理")
         .navigationBarTitleDisplayMode(.inline)

@@ -16,11 +16,20 @@ final class RemoteMonitorUITests: XCTestCase {
 
         let openCodeAdd = app.buttons["remote.addComputer.opencode"]
         XCTAssertTrue(openCodeAdd.waitForExistence(timeout: 3))
+        XCTAssertFalse(app.buttons["remote.addComputer.kimi-code"].exists)
+
+        let kimiDevicesLink = app.buttons["settings.kimi.devices"]
+        for _ in 0..<5 where !kimiDevicesLink.exists {
+            app.swipeUp()
+        }
+        XCTAssertTrue(kimiDevicesLink.waitForExistence(timeout: 3))
+        kimiDevicesLink.tap()
 
         let kimiAdd = app.buttons["remote.addComputer.kimi-code"]
         for _ in 0..<5 where !kimiAdd.exists {
             app.swipeUp()
         }
         XCTAssertTrue(kimiAdd.waitForExistence(timeout: 3))
+        XCTAssertFalse(openCodeAdd.exists)
     }
 }

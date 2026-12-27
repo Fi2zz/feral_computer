@@ -71,10 +71,15 @@ struct SettingSheet: View {
                         NavigationLink {
                             KimiDeviceManagementView(
                                 currentDeviceID: currentKimiDeviceID,
+                                computers: computers,
+                                computerStatuses: computerStatuses,
+                                currentComputerID: currentComputerID,
                                 onSelectServer: { server in
                                     onSelectComputer(server)
                                     onRefreshComputers()
                                 },
+                                onRemoveComputer: onRemoveComputer,
+                                onAddComputer: { showPairing(.kimiCode) },
                                 onDevicesChanged: onRefreshComputers
                             )
                         } label: {
@@ -86,16 +91,6 @@ struct SettingSheet: View {
                         reloadToken: kimiAuthEpoch,
                         computers: computers,
                         currentComputerID: currentComputerID
-                    )
-                    RemoteComputersSettingsSection(
-                        title: "Kimi Code 电脑",
-                        provider: .kimiCode,
-                        computers: computers,
-                        statuses: computerStatuses,
-                        currentComputerID: currentComputerID,
-                        onSelect: onSelectComputer,
-                        onRemove: onRemoveComputer,
-                        onAdd: { showPairing(.kimiCode) }
                     )
                 case .keys:
                     DeepSeekKeySection(onError: showToast)
