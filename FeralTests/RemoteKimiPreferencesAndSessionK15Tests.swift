@@ -52,12 +52,6 @@ private func k15BBody(_ request: URLRequest?) -> [String: Any]? {
     return (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
 }
 
-private func k15BQuery(_ request: URLRequest?, _ name: String) -> String? {
-    guard let url = request?.url else { return nil }
-    return URLComponents(url: url, resolvingAgainstBaseURL: false)?
-        .queryItems?.first(where: { $0.name == name })?.value
-}
-
 private final class K15BCounter: @unchecked Sendable {
     private let lock = NSLock()
     private var valueStorage = 0
@@ -375,99 +369,6 @@ struct RemoteKimiLocalUnreadK15Tests {
         #expect(otherSessions.first?.viewedMilliseconds ?? 0 == 0)
         #expect(otherSessions.first?.isUnread == true)
         #expect(server.id != deviceB.id)
-    }
-}
-
-// MARK: - Item 5 Import & batch
-
-@Suite("K15 导入隐藏会话与批量归档", .serialized)
-@MainActor
-struct RemoteKimiImportAndBatchK15Tests {
-    @Test("导入 target 按 product 自动推导，importable/import 请求正确")
-    func importTargetsAndRequests() async throws {
-        #expect(KimiImportTarget.target(product: "kimi-code-desktop") == "desktop")
-        #expect(KimiImportTarget.target(product: "kimi-code-cli") == "cli")
-        #expect(KimiImportTarget.target(product: nil) == "cli")
-
-        let version = "2.10.2"
-        let server = testKimiServer()
-        var importBody: [String: Any]?
-        var importableTarget: String?
-        var sessionsFetches = 0
-        k15BMockKimiServer(version: version, product: "kimi-code-desktop", sessionsJSON: "") { request in
-            let path = request.url?.path ?? ""
-            if path.hasSuffix("/api/v1/sessions:importable") {
-                importableTarget = k15BQuery(request, "target")
-                return (200, Data(#"""
-                {"code":0,"data":{"total":1,"groups":[{"key":"/repo","cwd":"/repo","workspace_id":"w1","total":1,"items":[{"id":"hidden-1","title":"终端会话","workspace_id":"w1","cwd":"/repo","client_kind":"cli"}]}]}}
-                """#.utf8))
-            }
-            if path.hasSuffix("/api/v1/sessions:import") {
-                importBody = k15BBody(request)
-                return (200, Data(#"{"code":0,"data":{}}"#.utf8))
-            }
-            if path.hasSuffix("/api/v1/sessions"), request.httpMethod == "GET" {
-                sessionsFetches += 1
-            }
-            return nil
-        }
-        let defaults = k15BDefaults()
-        let api = k15BClient(server: server, defaults: defaults)
-        let store = RemoteMonitorStore(
-            server: server, api: api,
-            cache: RemoteCache(root: FileManager.default.temporaryDirectory
-                .appendingPathComponent("feral-k15-import-\(UUID().uuidString)")),
-            defaults: defaults, persistServer: { _ in }, sleep: { _ in }
-        )
-        await store.connect()
-        await store.loadImportableSessions()
-        #expect(store.importableSessions.map(\.id) == ["hidden-1"])
-        #expect(importableTarget == "desktop")
-        #expect(store.importableSessions.first?.title == "终端会话")
-
-        let before = sessionsFetches
-        let imported = await store.importSessions(ids: ["hidden-1"])
-        #expect(imported == 1)
-        #expect(importBody?["target"] as? String == "desktop")
-        #expect((importBody?["ids"] as? [String]) == ["hidden-1"])
-        #expect(sessionsFetches > before)
-        #expect(KimiImportTarget.importSummary(count: 1) == "已导入 1 个会话")
-        #expect(KimiImportTarget.target(product: "kimi-code-cli") == "cli")
-    }
-
-    @Test("批量 archive/restore 单冒号 URL、body 与计数解析；toast 文案")
-    func batchArchiveRestore() async throws {
-        let server = testKimiServer()
-        var seen: [(path: String, body: [String: Any]?)] = []
-        MockRemoteServer.respond { request in
-            let path = request.url?.path ?? ""
-            if path.hasSuffix(":archive") || path.hasSuffix(":restore") {
-                seen.append((path, k15BBody(request)))
-                return (200, Data(#"{"code":0,"data":{"results":[{"id":"s1","ok":true},{"id":"s2","ok":true},{"id":"s3","ok":false}],"succeeded":2,"failed":1}}"#.utf8))
-            }
-            return (500, Data())
-        }
-        let client = k15BClient(server: server)
-        await client.setMeta(testKimiMeta(version: "2.11.0"))
-        let archived = try await client.setArchivedBatch(
-            server: server, ids: ["s1", "s2", "s3"], archived: true
-        )
-        #expect(archived.succeeded == 2)
-        #expect(archived.failed == 1)
-        #expect(seen.first?.path.hasSuffix("/api/v1/sessions:archive") == true)
-        #expect((seen.first?.body?["ids"] as? [String]) == ["s1", "s2", "s3"])
-
-        let restored = try await client.setArchivedBatch(
-            server: server, ids: ["s1", "s2", "s3"], archived: false
-        )
-        #expect(restored.succeeded == 2)
-        #expect(seen.last?.path.hasSuffix("/api/v1/sessions:restore") == true)
-        #expect((seen.last?.body?["ids"] as? [String]) == ["s1", "s2", "s3"])
-
-        #expect(KimiImportTarget.batchMessage(archived: true, succeeded: 2, failed: 0) == "已归档 2 个")
-        #expect(KimiImportTarget.batchMessage(archived: true, succeeded: 2, failed: 1) == "成功 2 个，失败 1 个")
-        #expect(KimiImportTarget.batchMessage(archived: false, succeeded: 3, failed: 0) == "已恢复 3 个")
-        #expect(KimiImportTarget.batchMessage(archived: false, succeeded: 3, failed: 2) == "成功 3 个，失败 2 个")
     }
 }
 

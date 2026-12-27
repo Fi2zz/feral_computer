@@ -123,14 +123,6 @@ extension KimiBridgeClient {
         try await rest.generateTitle(id: KimiScope.root(sessionID), force: force, source: source)
     }
 
-    func setArchivedBatch(
-        server: RemoteServer, ids: [String], archived: Bool
-    ) async throws -> (succeeded: Int, failed: Int) {
-        archived
-            ? try await rest.archiveBatch(ids: ids)
-            : try await rest.restoreBatch(ids: ids)
-    }
-
     func abortPrompt(server: RemoteServer, sessionID: String, promptID: String) async throws {
         await ensureMetaLoaded()
         try await rest.abortPrompt(
@@ -649,19 +641,6 @@ extension KimiBridgeClient {
     func patchUIPreferences(server: RemoteServer, ops: [[String: Any]], clientID: String) async throws -> Int {
         await ensureMetaLoaded()
         return try await rest.patchUIPreferences(ops: ops, clientID: clientID)
-    }
-
-    func importableSessions(
-        server: RemoteServer, target: String, query: String?
-    ) async throws -> [KimiSession] {
-        await ensureMetaLoaded()
-        let result = try await rest.importableSessions(target: target, query: query)
-        return result.items.map(\.asSession)
-    }
-
-    func importSessions(server: RemoteServer, ids: [String], target: String) async throws {
-        await ensureMetaLoaded()
-        try await rest.importSessions(ids: ids, target: target)
     }
 
     func globalAgentsMD(server: RemoteServer) async throws -> (path: String, content: String, revision: String) {

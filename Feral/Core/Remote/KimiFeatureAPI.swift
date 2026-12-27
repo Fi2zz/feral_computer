@@ -90,9 +90,6 @@ protocol KimiFeatureAPI: Sendable {
     func generateSessionTitle(
         server: RemoteServer, sessionID: String, force: Bool, source: String
     ) async throws -> String
-    func setArchivedBatch(
-        server: RemoteServer, ids: [String], archived: Bool
-    ) async throws -> (succeeded: Int, failed: Int)
     /// 撤回任意已受理但未执行的 prompt（如 worktree held prompt），40402 幂等。
     func abortPrompt(server: RemoteServer, sessionID: String, promptID: String) async throws
     /// 本地未读：手动标为未读（清除已读并加入 manualUnreadIDs）。
@@ -219,10 +216,6 @@ protocol KimiFeatureAPI: Sendable {
     func urlMetadata(server: RemoteServer, url: String) async throws -> (title: String?, siteName: String?)
     func uiPreferences(server: RemoteServer) async throws -> (revision: Int, values: [String: JSONValue])
     func patchUIPreferences(server: RemoteServer, ops: [[String: Any]], clientID: String) async throws -> Int
-    func importableSessions(
-        server: RemoteServer, target: String, query: String?
-    ) async throws -> [KimiSession]
-    func importSessions(server: RemoteServer, ids: [String], target: String) async throws
     func globalAgentsMD(server: RemoteServer) async throws -> (path: String, content: String, revision: String)
     func saveGlobalAgentsMD(
         server: RemoteServer, path: String, content: String, revision: String

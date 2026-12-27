@@ -264,24 +264,6 @@ nonisolated enum KimiUIPreferencesSupport {
     }
 }
 
-// MARK: - Item 5: Import & batch presentation
-
-nonisolated enum KimiImportTarget {
-    static func target(product: String?) -> String {
-        let clean = product?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() ?? ""
-        return clean == "kimi-code-desktop" ? "desktop" : "cli"
-    }
-
-    static func importSummary(count: Int) -> String {
-        "已导入 \(count) 个会话"
-    }
-
-    static func batchMessage(archived: Bool, succeeded: Int, failed: Int) -> String {
-        if failed > 0 { return "成功 \(succeeded) 个，失败 \(failed) 个" }
-        return archived ? "已归档 \(succeeded) 个" : "已恢复 \(succeeded) 个"
-    }
-}
-
 // MARK: - Item 4: MCP status / errors
 
 nonisolated enum KimiMCPToggleOutcome: Equatable, Sendable {

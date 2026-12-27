@@ -139,9 +139,6 @@ final class RemoteMonitorStore {
     private(set) var kimiAuthStatus: KimiAuthServerStatus?
     private(set) var kimiMCPEntries: [KimiMCPEntry] = []
     private(set) var kimiFeedbackByTurn: [String: KimiFeedbackState] = [:]
-    private(set) var importableSessions: [KimiSession] = []
-    private(set) var importableSessionsLoading = false
-    private(set) var importableSessionsError: String?
     private(set) var worktreePollingSessionIDs: Set<String> = []
     private var confirmedInbox: [RemoteInboxItem] = []
     private var queueMoveChain: Task<Void, Never>?
@@ -724,8 +721,6 @@ final class RemoteMonitorStore {
         capabilities = .forProvider(server.provider)
         kimiAuthStatus = nil
         kimiMCPEntries = []
-        importableSessions = []
-        importableSessionsError = nil
         clearSubagentFamily()
         parentIDs = [:]
         messages = []
@@ -4531,91 +4526,6 @@ final class RemoteMonitorStore {
         }
     }
 
-    // MARK: Import hidden sessions & batch archive
-
-    private func kimiImportTarget(_ kimi: any KimiFeatureAPI) async -> String {
-        let product: String?
-        if let existing = serverInfo?.product {
-            product = existing
-        } else {
-            product = await kimi.kimiMeta(server: server)?.product
-        }
-        return KimiImportTarget.target(product: product)
-    }
-
-    func loadImportableSessions() async {
-        guard server.provider == .kimiCode, let kimi = api.kimiFeature else { return }
-        importableSessionsLoading = true
-        importableSessionsError = nil
-        defer { importableSessionsLoading = false }
-        do {
-            let target = await kimiImportTarget(kimi)
-            importableSessions = try await kimi.importableSessions(
-                server: server, target: target, query: nil
-            )
-        } catch {
-            if let message = Self.visibleMessage(error) {
-                importableSessionsError = message
-            }
-        }
-    }
-
-    @discardableResult
-    func importSessions(ids: [String]) async -> Int {
-        guard !ids.isEmpty, server.provider == .kimiCode, let kimi = api.kimiFeature else {
-            return 0
-        }
-        do {
-            let target = await kimiImportTarget(kimi)
-            try await kimi.importSessions(server: server, ids: ids, target: target)
-            let count = ids.count
-            importableSessions.removeAll { ids.contains($0.id) }
-            await refresh()
-            commandNotice = KimiImportTarget.importSummary(count: count)
-            sessionActionError = nil
-            return count
-        } catch {
-            if let message = Self.visibleMessage(error) { sessionActionError = message }
-            return 0
-        }
-    }
-
-    @discardableResult
-    func setArchivedBatch(
-        ids: [String], archived: Bool
-    ) async -> (succeeded: Int, failed: Int)? {
-        guard !ids.isEmpty, let kimi = api.kimiFeature else { return nil }
-        do {
-            let result = try await kimi.setArchivedBatch(
-                server: server, ids: ids, archived: archived
-            )
-            if archived {
-                let idSet = Set(ids)
-                sessions.removeAll { result.failed == 0 && idSet.contains($0.id) }
-                if let selectedSessionID, idSet.contains(selectedSessionID) {
-                    self.selectedSessionID = nil
-                    cancelDetailLoading()
-                    messages = []
-                    inbox = []
-                }
-                await refresh()
-                if showsArchived { await setShowsArchived(true) }
-            } else {
-                archivedSessions.removeAll { result.failed == 0 && ids.contains($0.id) }
-                await refresh()
-                if showsArchived { await setShowsArchived(true) }
-            }
-            commandNotice = KimiImportTarget.batchMessage(
-                archived: archived, succeeded: result.succeeded, failed: result.failed
-            )
-            sessionActionError = nil
-            return result
-        } catch {
-            if let message = Self.visibleMessage(error) { sessionActionError = message }
-            return nil
-        }
-    }
-
     // MARK: More menu actions
 
     @discardableResult
@@ -5197,9 +5107,6 @@ final class RemoteMonitorStore {
         requestsModelPicker = false
         kimiFeedbackByTurn = [:]
         kimiMCPEntries = []
-        importableSessions = []
-        importableSessionsLoading = false
-        importableSessionsError = nil
         uiPreferencesRevision = 0
         invalidatePendingRefreshState()
         pendingRefreshInFlight = false
