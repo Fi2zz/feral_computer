@@ -47,16 +47,21 @@ struct SettingSheet: View {
                 case .account:
                     OpenCodeAuthSection(onSignedIn: authChanged, onSignedOut: authChanged)
                     OpenCodeUsageSection(reloadToken: authEpoch)
-                    RemoteComputersSettingsSection(
-                        title: "OpenCode 电脑",
-                        provider: .opencode,
-                        computers: computers,
-                        statuses: computerStatuses,
-                        currentComputerID: currentComputerID,
-                        onSelect: onSelectComputer,
-                        onRemove: onRemoveComputer,
-                        onAdd: { showPairing(.opencode) }
-                    )
+                    Section {
+                        NavigationLink {
+                            OpenCodeComputerManagementView(
+                                computers: computers,
+                                computerStatuses: computerStatuses,
+                                currentComputerID: currentComputerID,
+                                onSelect: onSelectComputer,
+                                onRemove: onRemoveComputer,
+                                onAdd: { showPairing(.opencode) }
+                            )
+                        } label: {
+                            Label("OpenCode 电脑管理", systemImage: "desktopcomputer")
+                        }
+                        .accessibilityIdentifier("settings.opencode.computers")
+                    }
                     Section("Kimi Code") {
                         KimiLoginView(onChanged: {
                             onRefreshComputers()
