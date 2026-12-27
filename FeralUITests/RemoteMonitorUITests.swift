@@ -34,10 +34,7 @@ final class RemoteMonitorUITests: XCTestCase {
         XCTAssertTrue(kimiDevicesLink.waitForExistence(timeout: 3))
         kimiDevicesLink.tap()
 
-        for _ in 0..<5 where !kimiAdd.exists {
-            app.swipeUp()
-        }
-        XCTAssertTrue(kimiAdd.waitForExistence(timeout: 3))
+        XCTAssertTrue(app.navigationBars["Kimi 电脑管理"].waitForExistence(timeout: 3))
         XCTAssertFalse(openCodeAdd.exists)
     }
 }

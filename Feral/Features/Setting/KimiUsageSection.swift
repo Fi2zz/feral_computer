@@ -1,4 +1,5 @@
 import KimiKit
+import Observation
 import SwiftUI
 
 struct KimiSubscriptionSource: SubscriptionUsageSource {
@@ -85,86 +86,89 @@ struct KimiSubscriptionSource: SubscriptionUsageSource {
     }
 }
 
-/// Kimi 订阅用量与额度重置卡行，嵌入外层 Section 使用。
-struct KimiUsageSection: View {
-    var reloadToken: Int = 0
-    var computers: [RemoteServer] = []
-    var currentComputerID: String? = nil
+@MainActor
+@Observable
+final class KimiUsageModel {
+    typealias SourceFactory = @Sendable (RemoteServer?) -> any SubscriptionUsageSource
 
-    @State private var usageReload = 0
-    @State private var quotaHost: KimiQuotaCardHost?
+    private(set) var state = UsageLoadState<SubscriptionUsageSnapshot>()
+    private(set) var quotaHost: KimiQuotaCardHost?
+    private(set) var source: any SubscriptionUsageSource = KimiSubscriptionSource()
 
-    init(
-        reloadToken: Int = 0,
-        computers: [RemoteServer] = [],
-        currentComputerID: String? = nil
-    ) {
-        self.reloadToken = reloadToken
-        self.computers = computers
-        self.currentComputerID = currentComputerID
+    private let makeSource: SourceFactory
+    private var lastComputers: [RemoteServer] = []
+    private var lastCurrentComputerID: String?
+
+    init(makeSource: @escaping SourceFactory = { server in
+        KimiSubscriptionSource(kapServerProvider: { server })
+    }) {
+        self.makeSource = makeSource
     }
 
-    private var kimiServers: [RemoteServer] {
-        computers.filter { $0.provider == .kimiCode }
+    func loadUsage(computers: [RemoteServer], currentComputerID: String?, resetting: Bool) async {
+        lastComputers = computers
+        lastCurrentComputerID = currentComputerID
+        let server = Self.preferredKimiServer(computers: computers, currentComputerID: currentComputerID)
+        let nextSource = makeSource(server)
+        source = nextSource
+
+        async let host = resolveQuotaHost(computers.filter { $0.provider == .kimiCode })
+        await loadState(from: nextSource, resetting: resetting)
+        let resolvedHost = await host
+        guard !Task.isCancelled else { return }
+        quotaHost = resolvedHost
     }
 
-    private var preferredKimiServer: RemoteServer? {
-        if let currentComputerID,
-           let current = kimiServers.first(where: { $0.id == currentComputerID }) {
-            return current
-        }
-        return kimiServers.first
+    func refreshUsage() async {
+        await loadUsage(
+            computers: lastComputers,
+            currentComputerID: lastCurrentComputerID,
+            resetting: false
+        )
     }
 
-    var body: some View {
-        let kapServer = preferredKimiServer
-        Group {
-            SubscriptionUsageSection(
-                title: "用量",
-                footer: "Kimi Code 订阅额度，数据来自服务端。",
-                reloadToken: reloadToken &+ usageReload,
-                source: KimiSubscriptionSource(
-                    kapServerProvider: { kapServer }
-                ),
-                embedded: true
-            )
-            if let quotaHost {
-                NavigationLink {
-                    QuotaResetCardsView(
-                        server: quotaHost.server,
-                        displayName: quotaHost.displayName,
-                        embedded: true,
-                        onQuotaRefreshed: { usageReload &+= 1 }
-                    )
-                } label: {
-                    Label("查看额度重置卡", systemImage: "ticket")
-                }
-                .accessibilityIdentifier("kimi.quotaCards.entry")
-            }
-        }
-        .task(id: quotaTaskKey) {
-            await resolveQuotaHost()
-        }
-    }
-
-    private var quotaTaskKey: String {
-        Self.quotaTaskKey(reloadToken: reloadToken, currentComputerID: currentComputerID, servers: kimiServers)
-    }
-
-    static func quotaTaskKey(reloadToken: Int, currentComputerID: String?, servers: [RemoteServer]) -> String {
-        [
+    static func taskKey(reloadToken: Int, currentComputerID: String?, computers: [RemoteServer]) -> String {
+        let servers = computers.filter { $0.provider == .kimiCode }
+        return [
             String(reloadToken), currentComputerID ?? "",
             servers.map { "\($0.id):\($0.url)" }.joined(separator: ","),
         ].joined(separator: "|")
     }
 
-    private func resolveQuotaHost() async {
-        let servers = kimiServers
-        guard !servers.isEmpty else {
-            quotaHost = nil
-            return
+    private func loadState(from nextSource: any SubscriptionUsageSource, resetting: Bool) async {
+        if resetting { state.reset() }
+        guard let refreshID = state.beginRefresh(replacing: resetting) else { return }
+        defer { state.endRefresh(refreshID) }
+        do {
+            let availability = try await nextSource.loadSubscriptionUsage()
+            guard state.isCurrent(refreshID) else { return }
+            switch availability {
+            case .available(let snapshot):
+                state.succeed(snapshot)
+            case .unavailable:
+                state.markUnavailable()
+            }
+        } catch {
+            guard state.isCurrent(refreshID) else { return }
+            state.fail(error.localizedDescription)
         }
-        let host = await KimiQuotaResetCardAvailability.resolve(
+    }
+
+    private static func preferredKimiServer(
+        computers: [RemoteServer],
+        currentComputerID: String?
+    ) -> RemoteServer? {
+        let kimi = computers.filter { $0.provider == .kimiCode }
+        if let currentComputerID,
+           let current = kimi.first(where: { $0.id == currentComputerID }) {
+            return current
+        }
+        return kimi.first
+    }
+
+    private func resolveQuotaHost(_ servers: [RemoteServer]) async -> KimiQuotaCardHost? {
+        guard !servers.isEmpty else { return nil }
+        return await KimiQuotaResetCardAvailability.resolve(
             servers: servers,
             onlineDeviceIDs: { server in
                 guard server.deviceID != nil, let origin = URL(string: server.url) else {
@@ -180,7 +184,35 @@ struct KimiUsageSection: View {
                 return meta.gates
             }
         )
-        guard !Task.isCancelled else { return }
-        if let host { quotaHost = host }
+    }
+}
+
+/// Kimi 订阅用量与额度重置卡的纯展示行，嵌入 `Section("Kimi Code")` 使用（不自带 .task）。
+struct KimiUsageRows: View {
+    let model: KimiUsageModel
+
+    var body: some View {
+        
+        if let quotaHost = model.quotaHost {
+            NavigationLink {
+                QuotaResetCardsView(
+                    server: quotaHost.server,
+                    displayName: quotaHost.displayName,
+                    embedded: true,
+                    onQuotaRefreshed: {
+                        Task { await model.refreshUsage() }
+                    }
+                )
+            } label: {
+                Label("查看额度重置卡", systemImage: "ticket")
+            }
+            .accessibilityIdentifier("kimi.quotaCards.entry")
+        }
+    
+    SubscriptionUsageRows(
+            state: model.state,
+            source: model.source,
+            refresh: { await model.refreshUsage() }
+        )
     }
 }

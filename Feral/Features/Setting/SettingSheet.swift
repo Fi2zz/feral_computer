@@ -17,6 +17,7 @@ struct SettingSheet: View {
     @State private var pane: Pane = .account
     @State private var authEpoch = 0
     @State private var kimiAuthEpoch = 0
+    @State private var kimiUsageModel = KimiUsageModel()
     @State private var isShowingPairing = false
     @State private var pairingProvider: RemoteProvider = .opencode
     @State private var isShowingToast = false
@@ -45,8 +46,9 @@ struct SettingSheet: View {
 
                 switch pane {
                 case .account:
+
+                    Section("OpenCode"){
                     OpenCodeAuthSection(onSignedIn: authChanged, onSignedOut: authChanged)
-                    OpenCodeUsageSection(reloadToken: authEpoch)
                     Section {
                         NavigationLink {
                             OpenCodeComputerManagementView(
@@ -61,6 +63,9 @@ struct SettingSheet: View {
                             Label("OpenCode 电脑管理", systemImage: "desktopcomputer")
                         }
                         .accessibilityIdentifier("settings.opencode.computers")
+                    }
+                    OpenCodeUsageSection(reloadToken: authEpoch)
+
                     }
                     Section("Kimi Code") {
                         KimiLoginView(onChanged: {
@@ -91,11 +96,7 @@ struct SettingSheet: View {
                             Label("Kimi 电脑管理", systemImage: "desktopcomputer")
                         }
                         .accessibilityIdentifier("settings.kimi.devices")
-                        KimiUsageSection(
-                            reloadToken: kimiAuthEpoch,
-                            computers: computers,
-                            currentComputerID: currentComputerID
-                        )
+                        KimiUsageRows(model: kimiUsageModel)
                     }
                 case .keys:
                     DeepSeekKeySection(onError: showToast)
@@ -113,6 +114,17 @@ struct SettingSheet: View {
                 }
             }
             .onAppear { onRefreshComputers() }
+            .task(id: KimiUsageModel.taskKey(
+                reloadToken: kimiAuthEpoch,
+                currentComputerID: currentComputerID,
+                computers: computers
+            )) {
+                await kimiUsageModel.loadUsage(
+                    computers: computers,
+                    currentComputerID: currentComputerID,
+                    resetting: true
+                )
+            }
             .sheet(isPresented: $isShowingPairing) {
                 RemotePairingView(
                     initialProvider: pairingProvider,

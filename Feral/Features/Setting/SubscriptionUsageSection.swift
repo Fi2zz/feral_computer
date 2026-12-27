@@ -7,19 +7,12 @@ struct SubscriptionUsageSection: View {
     let footer: String
     var reloadToken: Int = 0
     let source: any SubscriptionUsageSource
-    var embedded: Bool = false
 
     @State private var state = UsageLoadState<SubscriptionUsageSnapshot>()
 
     var body: some View {
-        Group {
-            if embedded {
-                content
-            } else {
-                SettingSection(title: title, footer: footer, state: state, refresh: load) {
-                    content
-                }
-            }
+        SettingSection(title: title, footer: footer, state: state, refresh: load) {
+            SubscriptionUsageRows(state: state, source: source, refresh: load)
         }
         .task(id: reloadToken) {
             state.reset()
@@ -27,8 +20,33 @@ struct SubscriptionUsageSection: View {
         }
     }
 
-    @ViewBuilder
-    private var content: some View {
+    private func load() async {
+        guard let refreshID = state.beginRefresh() else { return }
+        defer { state.endRefresh(refreshID) }
+
+        do {
+            let availability = try await source.loadSubscriptionUsage()
+            guard state.isCurrent(refreshID) else { return }
+            switch availability {
+            case .available(let snapshot):
+                state.succeed(snapshot)
+            case .unavailable:
+                state.markUnavailable()
+            }
+        } catch {
+            guard state.isCurrent(refreshID) else { return }
+            state.fail(error.localizedDescription)
+        }
+    }
+}
+
+/// 订阅额度的纯展示行，可嵌入任意外层 Section（不自带 Section 和 .task）。
+struct SubscriptionUsageRows: View {
+    let state: UsageLoadState<SubscriptionUsageSnapshot>
+    let source: any SubscriptionUsageSource
+    let refresh: () async -> Void
+
+    var body: some View {
         switch state.phase {
         case .loading:
             UsageLoadingRow(title: "正在读取用量…")
@@ -36,52 +54,49 @@ struct SubscriptionUsageSection: View {
             VStack(alignment: .leading, spacing: 8) {
                 Text(source.unavailableMessage)
                     .foregroundStyle(.secondary)
-                UsageRetryButton(isRefreshing: state.isRefreshing) {
-                    await load()
-                }
+                UsageRetryButton(isRefreshing: state.isRefreshing, action: refresh)
             }
         case .failed(let message):
-            UsageErrorRow(message: message, isRefreshing: state.isRefreshing) {
-                await load()
-            }
+            UsageErrorRow(message: message, isRefreshing: state.isRefreshing, retry: refresh)
         case .loaded(let snapshot):
-            if snapshot.windows.isEmpty {
-                Text("服务端没有返回可显示的额度。")
-                    .foregroundStyle(.secondary)
-            } else {
-                ForEach(snapshot.windows) { window in
-                    usageRow(window)
+            loadedRows(snapshot)
+        }
+    }
+
+    @ViewBuilder
+    private func loadedRows(_ snapshot: SubscriptionUsageSnapshot) -> some View {
+        if snapshot.windows.isEmpty {
+            Text("服务端没有返回可显示的额度。")
+                .foregroundStyle(.secondary)
+        } else {
+            ForEach(snapshot.windows) { window in
+                usageRow(window)
+            }
+        }
+        ForEach(snapshot.extraLines) { line in
+            VStack(alignment: .leading, spacing: 2) {
+                HStack {
+                    Text(line.title)
+                    Spacer()
+                    Text(line.value)
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
+                }
+                if let detail = line.detail, !detail.isEmpty {
+                    Text(detail)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                 }
             }
-            if !snapshot.extraLines.isEmpty {
-                ForEach(snapshot.extraLines) { line in
-                    VStack(alignment: .leading, spacing: 2) {
-                        HStack {
-                            Text(line.title)
-                            Spacer()
-                            Text(line.value)
-                                .monospacedDigit()
-                                .foregroundStyle(.secondary)
-                        }
-                        if let detail = line.detail, !detail.isEmpty {
-                            Text(detail)
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                    .padding(.vertical, 2)
-                }
-            }
-            if let sourceDescription = snapshot.sourceDescription, !sourceDescription.isEmpty {
-                Text(sourceDescription)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-            if let refreshError = state.refreshError {
-                UsageErrorRow(message: refreshError, isRefreshing: state.isRefreshing) {
-                    await load()
-                }
-            }
+            .padding(.vertical, 2)
+        }
+        if let sourceDescription = snapshot.sourceDescription, !sourceDescription.isEmpty {
+            Text(sourceDescription)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+        if let refreshError = state.refreshError {
+            UsageErrorRow(message: refreshError, isRefreshing: state.isRefreshing, retry: refresh)
         }
     }
 
@@ -117,25 +132,6 @@ struct SubscriptionUsageSection: View {
         case ..<0.70: return .green
         case ..<0.90: return .orange
         default: return .red
-        }
-    }
-
-    private func load() async {
-        guard let refreshID = state.beginRefresh() else { return }
-        defer { state.endRefresh(refreshID) }
-
-        do {
-            let availability = try await source.loadSubscriptionUsage()
-            guard state.isCurrent(refreshID) else { return }
-            switch availability {
-            case .available(let snapshot):
-                state.succeed(snapshot)
-            case .unavailable:
-                state.markUnavailable()
-            }
-        } catch {
-            guard state.isCurrent(refreshID) else { return }
-            state.fail(error.localizedDescription)
         }
     }
 }
