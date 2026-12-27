@@ -7,12 +7,19 @@ struct SubscriptionUsageSection: View {
     let footer: String
     var reloadToken: Int = 0
     let source: any SubscriptionUsageSource
+    var embedded: Bool = false
 
     @State private var state = UsageLoadState<SubscriptionUsageSnapshot>()
 
     var body: some View {
-        SettingSection(title: title, footer: footer, state: state, refresh: load) {
-            content
+        Group {
+            if embedded {
+                content
+            } else {
+                SettingSection(title: title, footer: footer, state: state, refresh: load) {
+                    content
+                }
+            }
         }
         .task(id: reloadToken) {
             state.reset()

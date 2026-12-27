@@ -91,12 +91,12 @@ struct SettingSheet: View {
                             Label("Kimi 电脑管理", systemImage: "desktopcomputer")
                         }
                         .accessibilityIdentifier("settings.kimi.devices")
+                        KimiUsageSection(
+                            reloadToken: kimiAuthEpoch,
+                            computers: computers,
+                            currentComputerID: currentComputerID
+                        )
                     }
-                    KimiUsageSection(
-                        reloadToken: kimiAuthEpoch,
-                        computers: computers,
-                        currentComputerID: currentComputerID
-                    )
                 case .keys:
                     DeepSeekKeySection(onError: showToast)
                 case .storage:

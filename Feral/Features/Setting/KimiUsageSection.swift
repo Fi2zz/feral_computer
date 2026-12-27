@@ -85,6 +85,7 @@ struct KimiSubscriptionSource: SubscriptionUsageSource {
     }
 }
 
+/// Kimi 订阅用量与额度重置卡行，嵌入外层 Section 使用。
 struct KimiUsageSection: View {
     var reloadToken: Int = 0
     var computers: [RemoteServer] = []
@@ -124,26 +125,21 @@ struct KimiUsageSection: View {
                 reloadToken: reloadToken &+ usageReload,
                 source: KimiSubscriptionSource(
                     kapServerProvider: { kapServer }
-                )
+                ),
+                embedded: true
             )
             if let quotaHost {
-                Section {
-                    NavigationLink {
-                        QuotaResetCardsView(
-                            server: quotaHost.server,
-                            displayName: quotaHost.displayName,
-                            embedded: true,
-                            onQuotaRefreshed: { usageReload &+= 1 }
-                        )
-                    } label: {
-                        Label("查看额度重置卡", systemImage: "ticket")
-                    }
-                    .accessibilityIdentifier("kimi.quotaCards.entry")
-                } header: {
-                    Text("额度重置卡")
-                } footer: {
-                    Text(KimiQuotaResetCardAvailability.hint(displayName: quotaHost.displayName))
+                NavigationLink {
+                    QuotaResetCardsView(
+                        server: quotaHost.server,
+                        displayName: quotaHost.displayName,
+                        embedded: true,
+                        onQuotaRefreshed: { usageReload &+= 1 }
+                    )
+                } label: {
+                    Label("查看额度重置卡", systemImage: "ticket")
                 }
+                .accessibilityIdentifier("kimi.quotaCards.entry")
             }
         }
         .task(id: quotaTaskKey) {
