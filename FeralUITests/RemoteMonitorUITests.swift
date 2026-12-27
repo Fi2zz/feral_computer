@@ -1,7 +1,7 @@
 import XCTest
 
 final class RemoteMonitorUITests: XCTestCase {
-    func testComputersMoveToSettings() {
+    func testComputerManagementLivesUnderProviders() {
         let app = XCUIApplication()
         app.launch()
 
@@ -12,8 +12,15 @@ final class RemoteMonitorUITests: XCTestCase {
 
         let pane = app.segmentedControls["settings.pane"]
         XCTAssertTrue(pane.waitForExistence(timeout: 5))
-        pane.buttons["电脑"].tap()
+        XCTAssertFalse(pane.buttons["电脑"].exists)
 
-        XCTAssertTrue(app.buttons["remote.addComputer"].waitForExistence(timeout: 3))
+        let openCodeAdd = app.buttons["remote.addComputer.opencode"]
+        XCTAssertTrue(openCodeAdd.waitForExistence(timeout: 3))
+
+        let kimiAdd = app.buttons["remote.addComputer.kimi-code"]
+        for _ in 0..<5 where !kimiAdd.exists {
+            app.swipeUp()
+        }
+        XCTAssertTrue(kimiAdd.waitForExistence(timeout: 3))
     }
 }

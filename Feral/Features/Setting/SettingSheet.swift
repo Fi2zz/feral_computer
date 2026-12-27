@@ -2,7 +2,7 @@ import FeralSharedCore
 import AlertToast
 import SwiftUI
 
-/// 设置页：按 Kimi 账号 / 语音密钥 / 电脑 / 远程存储分段展示。
+/// 设置页：按账号 / 语音密钥 / 远程存储分段展示，电脑管理放在各 provider 区块下。
 struct SettingSheet: View {
     let computers: [RemoteServer]
     let computerStatuses: [String: RemoteComputerStatusStore.Status]
@@ -18,13 +18,13 @@ struct SettingSheet: View {
     @State private var authEpoch = 0
     @State private var kimiAuthEpoch = 0
     @State private var isShowingPairing = false
+    @State private var pairingProvider: RemoteProvider = .opencode
     @State private var isShowingToast = false
     @State private var toastText = ""
 
     private enum Pane: String, CaseIterable, Hashable {
         case account = "账号"
         case keys = "密钥"
-        case computers = "电脑"
         case storage = "存储"
     }
 
@@ -47,13 +47,23 @@ struct SettingSheet: View {
                 case .account:
                     OpenCodeAuthSection(onSignedIn: authChanged, onSignedOut: authChanged)
                     OpenCodeUsageSection(reloadToken: authEpoch)
+                    RemoteComputersSettingsSection(
+                        title: "OpenCode 电脑",
+                        provider: .opencode,
+                        computers: computers,
+                        statuses: computerStatuses,
+                        currentComputerID: currentComputerID,
+                        onSelect: onSelectComputer,
+                        onRemove: onRemoveComputer,
+                        onAdd: { showPairing(.opencode) }
+                    )
                     Section("Kimi Code") {
                         KimiLoginView(onChanged: {
                             onRefreshComputers()
                             kimiAuthEpoch += 1
                         })
                         NavigationLink {
-                            KimiAgentsMDEditorView(onAddServer: { isShowingPairing = true })
+                            KimiAgentsMDEditorView(onAddServer: { showPairing(.opencode) })
                         } label: {
                             Label("全局指令（AGENTS.md）", systemImage: "doc.text")
                         }
@@ -77,17 +87,18 @@ struct SettingSheet: View {
                         computers: computers,
                         currentComputerID: currentComputerID
                     )
-                case .keys:
-                    DeepSeekKeySection(onError: showToast)
-                case .computers:
                     RemoteComputersSettingsSection(
+                        title: "Kimi Code 电脑",
+                        provider: .kimiCode,
                         computers: computers,
                         statuses: computerStatuses,
                         currentComputerID: currentComputerID,
                         onSelect: onSelectComputer,
                         onRemove: onRemoveComputer,
-                        onAdd: { isShowingPairing = true }
+                        onAdd: { showPairing(.kimiCode) }
                     )
+                case .keys:
+                    DeepSeekKeySection(onError: showToast)
                 case .storage:
                     StorageSettingsSection()
                 }
@@ -103,7 +114,10 @@ struct SettingSheet: View {
             }
             .onAppear { onRefreshComputers() }
             .sheet(isPresented: $isShowingPairing) {
-                RemotePairingView(onDevicesChanged: onRefreshComputers) { server in
+                RemotePairingView(
+                    initialProvider: pairingProvider,
+                    onDevicesChanged: onRefreshComputers
+                ) { server in
                     onAddComputer(server)
                     isShowingPairing = false
                 }
@@ -124,6 +138,11 @@ struct SettingSheet: View {
 
     private func authChanged() {
         authEpoch += 1
+    }
+
+    private func showPairing(_ provider: RemoteProvider) {
+        pairingProvider = provider
+        isShowingPairing = true
     }
 
     private func showToast(_ message: String) {

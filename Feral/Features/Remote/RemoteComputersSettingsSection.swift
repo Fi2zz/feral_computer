@@ -2,6 +2,8 @@ import SwiftUI
 
 /// 设置页的「电脑」分组：切换、移除、添加已配对电脑。
 struct RemoteComputersSettingsSection: View {
+    let title: String
+    let provider: RemoteProvider
     let computers: [RemoteServer]
     let statuses: [String: RemoteComputerStatusStore.Status]
     let currentComputerID: String?
@@ -11,20 +13,24 @@ struct RemoteComputersSettingsSection: View {
 
     @State private var removing: RemoteServer?
 
+    private var providerComputers: [RemoteServer] {
+        computers.filter { $0.provider == provider }
+    }
+
     var body: some View {
         Section {
-            ForEach(computers) { server in
+            ForEach(providerComputers) { server in
                 row(server)
             }
 
             Button(action: onAdd) {
                 Label("添加电脑", systemImage: "plus")
             }
-            .accessibilityIdentifier("remote.addComputer")
+            .accessibilityIdentifier("remote.addComputer.\(provider.rawValue)")
         } header: {
-            Text("电脑")
+            Text(title)
         } footer: {
-            Text("切换、移除或添加电脑。会话在 Computer 面板里查看。")
+            Text("切换、移除或添加电脑。")
         }
         .confirmationDialog(
             "移除这台电脑？",
