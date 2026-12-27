@@ -7,12 +7,21 @@ struct SubscriptionUsageSection: View {
     let footer: String
     var reloadToken: Int = 0
     let source: any SubscriptionUsageSource
+    var onSourceDescription: (String?) -> Void = { _ in }
 
     @State private var state = UsageLoadState<SubscriptionUsageSnapshot>()
+
+    private var sourceDescription: String? {
+        guard case .loaded(let snapshot) = state.phase else { return nil }
+        return snapshot.sourceDescription
+    }
 
     var body: some View {
         SettingSection(title: title, footer: footer, state: state, refresh: load) {
             content
+        }
+        .onChange(of: sourceDescription, initial: true) { _, newValue in
+            onSourceDescription(newValue)
         }
         .task(id: reloadToken) {
             state.reset()
@@ -64,11 +73,6 @@ struct SubscriptionUsageSection: View {
                     }
                     .padding(.vertical, 2)
                 }
-            }
-            if let sourceDescription = snapshot.sourceDescription, !sourceDescription.isEmpty {
-                Text(sourceDescription)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
             }
             if let refreshError = state.refreshError {
                 UsageErrorRow(message: refreshError, isRefreshing: state.isRefreshing) {

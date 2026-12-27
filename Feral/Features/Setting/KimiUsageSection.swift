@@ -90,6 +90,7 @@ struct KimiUsageSection: View {
     var reloadToken: Int = 0
     var computers: [RemoteServer] = []
     var currentComputerID: String? = nil
+    var onSourceDescription: (String?) -> Void = { _ in }
 
     @State private var usageReload = 0
     @State private var quotaHost: KimiQuotaCardHost?
@@ -115,7 +116,8 @@ struct KimiUsageSection: View {
                 reloadToken: reloadToken &+ usageReload,
                 source: KimiSubscriptionSource(
                     kapServerProvider: { kapServer }
-                )
+                ),
+                onSourceDescription: onSourceDescription
             )
             if let quotaHost {
                 NavigationLink {

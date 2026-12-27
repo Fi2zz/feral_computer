@@ -17,6 +17,7 @@ struct SettingSheet: View {
     @State private var pane: Pane = .account
     @State private var authEpoch = 0
     @State private var kimiAuthEpoch = 0
+    @State private var kimiUsageSourceDescription: String?
     @State private var isShowingPairing = false
     @State private var pairingProvider: RemoteProvider = .opencode
     @State private var isShowingToast = false
@@ -66,7 +67,7 @@ struct SettingSheet: View {
                     OpenCodeUsageSection(reloadToken: authEpoch)
 
                     }
-                    Section("Kimi Code") {
+                    Section {
                         KimiLoginView(onChanged: {
                             onRefreshComputers()
                             kimiAuthEpoch += 1
@@ -98,8 +99,15 @@ struct SettingSheet: View {
                         KimiUsageSection(
                             reloadToken: kimiAuthEpoch,
                             computers: computers,
-                            currentComputerID: currentComputerID
+                            currentComputerID: currentComputerID,
+                            onSourceDescription: { kimiUsageSourceDescription = $0 }
                         )
+                    } header: {
+                        Text("Kimi Code")
+                    } footer: {
+                        if let kimiUsageSourceDescription, !kimiUsageSourceDescription.isEmpty {
+                            Text(kimiUsageSourceDescription)
+                        }
                     }
                 case .keys:
                     DeepSeekKeySection(onError: showToast)
