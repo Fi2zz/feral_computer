@@ -269,37 +269,13 @@ struct KimiUsageTests {
         }
     }
 
-    private struct StubSubscriptionSource: SubscriptionUsageSource {
-        let result: SubscriptionUsageAvailability
-        var unavailableMessage: String { "未登录" }
-        func loadSubscriptionUsage() async throws -> SubscriptionUsageAvailability { result }
-    }
-
-    @MainActor
-    @Test("KimiUsageModel 加载到 loaded 终态，非重置刷新不退回 loading")
-    func modelLoadsAndRefreshesWithoutResetting() async {
-        let snapshot = SubscriptionUsageSnapshot(
-            windows: [SubscriptionUsageWindow(id: "w", title: "5 小时", usedFraction: 0.2)]
-        )
-        let model = KimiUsageModel { _ in StubSubscriptionSource(result: .available(snapshot)) }
-        await model.loadUsage(computers: [], currentComputerID: nil, resetting: true)
-        #expect(model.state.phase == .loaded(snapshot))
-
-        await model.refreshUsage()
-        #expect(model.state.phase == .loaded(snapshot))
-    }
-
-    @MainActor
-    @Test("KimiUsageModel 未登录映射 unavailable，taskKey 忽略非 Kimi 电脑")
-    func modelUnavailableAndTaskKey() async {
-        let model = KimiUsageModel { _ in StubSubscriptionSource(result: .unavailable) }
-        await model.loadUsage(computers: [], currentComputerID: nil, resetting: true)
-        #expect(model.state.phase == .unavailable)
-
+    @Test("KimiUsageSection taskKey 随登录态变化且保持稳定")
+    func quotaTaskKeyStableAndTracksReload() {
         let k1 = RemoteServer(id: "k1", name: "k1", url: "http://k1", token: "t", provider: .kimiCode)
-        let oc = RemoteServer(id: "o1", name: "o1", url: "http://o1", token: "t")
-        let key1 = KimiUsageModel.taskKey(reloadToken: 1, currentComputerID: "k1", computers: [k1, oc])
-        let key2 = KimiUsageModel.taskKey(reloadToken: 1, currentComputerID: "k1", computers: [k1])
+        let key1 = KimiUsageSection.quotaTaskKey(reloadToken: 1, currentComputerID: "k1", servers: [k1])
+        let key2 = KimiUsageSection.quotaTaskKey(reloadToken: 1, currentComputerID: "k1", servers: [k1])
+        let key3 = KimiUsageSection.quotaTaskKey(reloadToken: 2, currentComputerID: "k1", servers: [k1])
         #expect(key1 == key2)
+        #expect(key1 != key3)
     }
 }
