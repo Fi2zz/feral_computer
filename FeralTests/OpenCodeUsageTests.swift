@@ -82,14 +82,6 @@ private let fullUsageBody = #"""
 }}
 """#
 
-private let modelUsageBody = #"""
-{"items":[
-  {"provider":"opencode-go","model":"glm-5.3","totalRequests":"10","totalInputTokens":"1000","totalOutputTokens":"200","totalCacheReadTokens":"300","totalCacheWrite5mTokens":"70","totalCacheWrite1hTokens":"30","totalCostMicroCents":"50000000"},
-  {"provider":"opencode","model":"gpt-5.6-luna","totalRequests":"5","totalInputTokens":"100","totalOutputTokens":"50","totalCostMicroCents":"99999999"},
-  {"provider":"opencode-go","model":"deepseek-v4.1-flash","totalRequests":2,"totalInputTokens":2000,"totalOutputTokens":300,"totalCacheReadTokens":0,"totalCacheWrite5mTokens":0,"totalCacheWrite1hTokens":0,"totalCostMicroCents":100000000}
-]}
-"""#
-
 private struct UsagePayload: Decodable {
     let usage: OpenCodeUsage
 }
@@ -100,16 +92,6 @@ private func decodeUsage(_ body: String = fullUsageBody) throws -> OpenCodeUsage
 
 private func usageDate(_ raw: String) -> Date {
     OpenCodeUsage.date(from: raw)!
-}
-
-private func queryItems(from url: URL?) -> [String: String] {
-    guard let url,
-          let components = URLComponents(url: url, resolvingAgainstBaseURL: false) else {
-        return [:]
-    }
-    return Dictionary(uniqueKeysWithValues: (components.queryItems ?? []).map {
-        ($0.name, $0.value ?? "")
-    })
 }
 
 @Suite("OpenCode Go 用量", .serialized)
@@ -171,96 +153,6 @@ struct OpenCodeUsageTests {
         #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer sk-test")
         #expect(request.value(forHTTPHeaderField: "Accept") == "application/json")
         #expect(request.value(forHTTPHeaderField: "User-Agent") == "Feral/0.1.0")
-    }
-
-    @Test("模型用量过滤非 Go 模型，按花费降序，兼容字符串数字")
-    func decodesModelUsage() async throws {
-        MockUsageURLProtocol.respond(status: 200, body: modelUsageBody)
-
-        let models = try await usageClient().fetchModels(token: "sk-test")
-
-        #expect(models.count == 2)
-        #expect(models[0].model == "deepseek-v4.1-flash")
-        #expect(models[0].costMicroCents == 100_000_000)
-        #expect(models[0].costUSD == 1)
-        #expect(models[0].tokens == 2_300)
-        #expect(models[0].requests == 2)
-        #expect(models[1].model == "glm-5.3")
-        #expect(models[1].costMicroCents == 50_000_000)
-        #expect(models[1].cacheWrite5mTokens == 70)
-        #expect(models[1].cacheWrite1hTokens == 30)
-        #expect(models[1].cacheWriteTokens == 100)
-        #expect(models[1].tokens == 1_600)
-        #expect(models[1].requests == 10)
-    }
-
-    @Test("模型用量请求带 30 天范围和分页")
-    func sendsModelUsageRequest() async throws {
-        MockUsageURLProtocol.respond(status: 200, body: modelUsageBody)
-
-        _ = try await usageClient().fetchModels(token: "sk-test")
-
-        let request = try #require(MockUsageURLProtocol.lastRequest)
-        let url = try #require(request.url)
-        let components = try #require(URLComponents(url: url, resolvingAgainstBaseURL: false))
-        #expect(request.httpMethod == "GET")
-        #expect(url.path == "/console/api/usage/models")
-        #expect(components.queryItems?.first { $0.name == "range" }?.value == "30d")
-        #expect(components.queryItems?.first { $0.name == "pageSize" }?.value == "100")
-        #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer sk-test")
-        #expect(request.value(forHTTPHeaderField: "Accept") == "application/json")
-        #expect(request.value(forHTTPHeaderField: "User-Agent") == "Feral/0.1.0")
-    }
-
-    @Test("模型用量按今天、日期区间、全部生成查询参数")
-    func sendsModelUsageQueries() async throws {
-        MockUsageURLProtocol.respond(status: 200, body: #"{"items":[]}"#)
-        let client = usageClient()
-        let calendar = Calendar.current
-        let day = calendar.startOfDay(for: Date(timeIntervalSince1970: 1_800_000_000))
-        let weekLater = calendar.date(byAdding: .day, value: 6, to: day)!
-
-        _ = try await client.fetchModels(token: "sk-test", query: .init(since: day))
-        var items = queryItems(from: MockUsageURLProtocol.lastRequest?.url)
-        #expect(items["since"]?.hasSuffix("Z") == true)
-        #expect(items["from"] == nil)
-        #expect(items["to"] == nil)
-        #expect(items["range"] == nil)
-
-        _ = try await client.fetchModels(token: "sk-test", query: .init(from: day, to: weekLater))
-        items = queryItems(from: MockUsageURLProtocol.lastRequest?.url)
-        #expect(items["since"] == nil)
-        #expect(items["from"] != nil)
-        #expect(items["to"] != nil)
-        #expect(items["range"] == nil)
-
-        _ = try await client.fetchModels(token: "sk-test", query: .init(all: true))
-        items = queryItems(from: MockUsageURLProtocol.lastRequest?.url)
-        #expect(items["range"] == "all")
-        #expect(items["from"] == nil)
-        #expect(items["to"] == nil)
-    }
-
-    @Test("模型用量空列表不报错")
-    func decodesEmptyModelUsage() async throws {
-        MockUsageURLProtocol.respond(status: 200, body: #"{"items":[]}"#)
-
-        let models = try await usageClient().fetchModels(token: "sk-test")
-
-        #expect(models.isEmpty)
-    }
-
-    @Test("模型用量刷新失败保留旧列表")
-    func modelRefreshFailureKeepsRows() async throws {
-        MockUsageURLProtocol.respond(status: 200, body: modelUsageBody)
-        let models = try await usageClient().fetchModels(token: "sk-test")
-        var state = OpenCodeModelUsageLoadState()
-        state.succeed(models)
-
-        state.fail("网络断了")
-
-        #expect(state.phase == .loaded(models))
-        #expect(state.refreshError == "网络断了")
     }
 
     @Test("401 映射为 unauthorized，并提示重新登录")

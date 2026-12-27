@@ -21,7 +21,9 @@ final class ComputerOnlyHomeUITests: XCTestCase {
         app.buttons["设置"].tap()
 
         XCTAssertTrue(app.segmentedControls["settings.pane"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.segmentedControls["opencode.usage.mode"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.staticTexts["订阅用量"].waitForExistence(timeout: 3))
+        XCTAssertFalse(app.segmentedControls["opencode.usage.mode"].exists)
+        XCTAssertFalse(app.staticTexts["模型用量"].exists)
     }
 
     func testProviderSegmentedControlSwitchesSegments() {
