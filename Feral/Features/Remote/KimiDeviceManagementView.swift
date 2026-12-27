@@ -54,42 +54,41 @@ struct KimiDeviceManagementView: View {
                         .foregroundStyle(.secondary)
                 }
             } else {
-                Section {
-                    switch store.phase {
-                    case .idle, .loading:
-                        HStack(spacing: 8) {
-                            ProgressView().controlSize(.small)
-                            Text("正在读取设备…").foregroundStyle(.secondary)
-                        }
-                    case let .failed(message):
-                        Text(message).font(.callout).foregroundStyle(.red)
-                    case .loaded where store.devices.isEmpty:
-                        Text("账号下还没有电脑。先在电脑上运行 `kimi rc`。")
-                            .foregroundStyle(.secondary)
-                    case .loaded:
-                        EmptyView()
-                    }
-                    if let actionError = store.actionError ?? errorText {
-                        Text(actionError)
-                            .font(.callout)
-                            .foregroundStyle(.red)
-                    }
-                    ForEach(store.devices) { device in
-                        deviceRow(device)
-                    }
-                } header: {
-                    Text("Kimi 电脑")
-                } footer: {
-                    Text("点在线电脑可切换当前连接；当前连接中的电脑不可直接移除或停用，以免断开连接。")
-                }
-                Section {
-                    Button("刷新设备") {
-                        errorText = nil
-                        store.clearActionError()
-                        _Concurrency.Task { await store.load() }
-                    }
-                }
-            }
+                // Section {
+                //     switch store.phase {
+                //     case .idle, .loading:
+                //         HStack(spacing: 8) {
+                //             ProgressView().controlSize(.small)
+                //             Text("正在读取设备…").foregroundStyle(.secondary)
+                //         }
+                //     case let .failed(message):
+                //         Text(message).font(.callout).foregroundStyle(.red)
+                //     case .loaded where store.devices.isEmpty:
+                //         Text("账号下还没有电脑。先在电脑上运行 `kimi rc`。")
+                //             .foregroundStyle(.secondary)
+                //     case .loaded:
+                //         EmptyView()
+                //     }
+                //     if let actionError = store.actionError ?? errorText {
+                //         Text(actionError)
+                //             .font(.callout)
+                //             .foregroundStyle(.red)
+                //     }
+                //     ForEach(store.devices) { device in
+                //         deviceRow(device)
+                //     }
+                // } header: {
+                //     Text("Kimi 电脑")
+                // } footer: {
+                //     Text("点在线电脑可切换当前连接；当前连接中的电脑不可直接移除或停用，以免断开连接。")
+                // }
+                // Section {
+                //     Button("刷新设备") {
+                //         errorText = nil
+                //         store.clearActionError()
+                //         _Concurrency.Task { await store.load() }
+                //     }
+                // }
 
             RemoteComputersSettingsSection(
                 title: "已配对电脑",
@@ -101,6 +100,8 @@ struct KimiDeviceManagementView: View {
                 onRemove: onRemoveComputer,
                 onAdd: onAddComputer
             )
+            }
+
         }
         .navigationTitle("Kimi 电脑管理")
         .navigationBarTitleDisplayMode(.inline)
