@@ -10,7 +10,6 @@ struct HomeView: View {
     @State private var isRepairing = false
     @State private var isSearching = false
     @State private var showsCatchUp = false
-    @State private var isControl = false
     @State private var isDiagnosing = false
     @State private var pendingRepairAfterDiagnostics = false
 
@@ -60,11 +59,6 @@ struct HomeView: View {
                     isSearching = false
                     computer.path.append(session)
                 }
-            }
-        }
-        .sheet(isPresented: $isControl) {
-            if let computerStore = computer.store {
-                RemoteControlView(store: computerStore)
             }
         }
         .sheet(isPresented: $isDiagnosing, onDismiss: {
@@ -136,11 +130,6 @@ struct HomeView: View {
     @ViewBuilder
     private var computerMoreItems: some View {
         if let store = computer.store {
-            Button {
-                isControl = true
-            } label: {
-                Label("电脑控制", systemImage: "slider.horizontal.3")
-            }
             if store.capabilities.readReceipts {
                 Button {
                     showsCatchUp.toggle()
