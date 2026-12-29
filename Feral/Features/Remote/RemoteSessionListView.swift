@@ -20,6 +20,8 @@ struct RemoteSessionListView: View {
     @State private var collapsedProjects: Set<String> = []
     @State private var listTopInset: CGFloat = 0
     @State private var worktreeDeletion: WorktreeDeletionTarget?
+    @State private var isShowingProjectPanel = false
+    @State private var isShowingCreateProject = false
 
     private var supportsUnread: Bool {
         store.capabilities.readReceipts || store.capabilities.localUnread
@@ -38,6 +40,13 @@ struct RemoteSessionListView: View {
             sessions: visibleSessions,
             projects: store.projects,
             pinnedProjects: store.pinnedProjectIDs
+        )
+    }
+
+    private var orderedProjects: [RemoteProject] {
+        RemoteProjectOrdering.ordered(
+            projects: store.projects,
+            pinned: store.pinnedProjectIDs
         )
     }
 
@@ -223,6 +232,9 @@ struct RemoteSessionListView: View {
         .safeAreaInset(edge: .top, spacing: 0) {
             Color.clear.frame(height: ChatTopBarMetrics.height)
         }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            bottomCreateBar
+        }
         .scrollContentBackground(.hidden)
         .background(FeralTheme.chatBackground)
         .refreshable { await store.refresh() }
@@ -292,6 +304,21 @@ struct RemoteSessionListView: View {
                 }
             }
         }
+        .sheet(isPresented: $isShowingCreateProject) {
+            NavigationStack {
+                RemoteProjectCreateForm(store: store) { created in
+                    isShowingCreateProject = false
+                    onOpenSession(created)
+                }
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        CloseButton { isShowingCreateProject = false }
+                    }
+                }
+            }
+            .presentationDetents([.large])
+            .presentationDragIndicator(.visible)
+        }
         .alert("重命名会话", isPresented: renamePresented) {
             TextField("标题", text: $renameText)
             Button("取消", role: .cancel) { renaming = nil }
@@ -319,6 +346,54 @@ struct RemoteSessionListView: View {
             if let error { toast.show(error) }
         }
         .chatToast(toast)
+    }
+
+    private var bottomCreateBar: some View {
+        HStack(spacing: 12) {
+            Button {
+                isShowingProjectPanel = true
+            } label: {
+                createButtonLabel(title: "新会话", systemImage: "square.and.pencil")
+            }
+            .disabled(store.phase != .connected)
+            .accessibilityLabel("新会话")
+            .accessibilityIdentifier("remote.listNewSession")
+            .popover(isPresented: $isShowingProjectPanel) {
+                RemoteProjectPickerPanel(
+                    store: store,
+                    projects: orderedProjects,
+                    isPresented: $isShowingProjectPanel,
+                    onSessionCreated: { onOpenSession($0) }
+                )
+                .presentationCompactAdaptation(.popover)
+            }
+
+            Button {
+                isShowingCreateProject = true
+            } label: {
+                createButtonLabel(title: "新建项目", systemImage: "folder.badge.plus")
+            }
+            .disabled(store.phase != .connected)
+            .accessibilityLabel("新建项目")
+            .accessibilityIdentifier("remote.listNewProject")
+        }
+        .buttonStyle(.plain)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+        .background(.bar)
+    }
+
+    private func createButtonLabel(title: String, systemImage: String) -> some View {
+        HStack(spacing: 6) {
+            Image(systemName: systemImage)
+            Text(title)
+        }
+        .font(.subheadline.weight(.semibold))
+        .foregroundStyle(.primary)
+        .frame(maxWidth: .infinity)
+        .frame(height: 44)
+        .contentShape(Capsule())
+        .glassSurface(in: Capsule(), interactive: true)
     }
 
     @ViewBuilder
