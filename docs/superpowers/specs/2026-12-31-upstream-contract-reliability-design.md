@@ -1,7 +1,7 @@
 # 方案 A 第一批：上游契约与状态一致性「修错止损包」设计
 
 - 日期：2026-12-31
-- 状态：**待用户批准**（批准后进入 `writing-plans`）
+- 状态：**已批准**（2026-12-31 用户批准，已据此编写实施计划）
 - 背景调研：`docs/upstream-source-mining-2026-12-31.md`
 - 已包含独立 builder-check reviewer 的审查：提出的 **10 个代码级问题均已核实源码并裁决写进本文**（裁决汇总见附录 A）。没有需要用户额外拍板的开放问题。
 - 上游核实基线：
@@ -381,7 +381,7 @@ Feral 连接 OpenCode 和 Kimi Code 时，有一批高频痛点并非上游不�
    - Store `steerQueuedPrompts(_ promptIDs:)` catch 中：先判断错误业务 `code == 40402`（兼容 `KimiError` 与 `RemoteError` 两种类型），若是则先刷新队列（`await refreshInbox` 或现有 inbox 刷新方法，以及 `refreshPending` 不需），`sendError = "当前没有正在运行的回合，或部分消息已离开队列；消息已保留在队列中。"`，不删除本地 inbox 队列项。其它错误保持原提示。
 
 5. **Kimi 文案与版本门小项**：
-   - `KimiCommandRouter.swift:406` 的 `40943` 文案改为：「工作树当前状态不允许此操作（可能仍在准备、或已有请求在排队等待工作树），请查看工作树状态或稍后重试。」并更新测试。
+   - **不修改 `40943` 文案**（Self-Review 复核 `forkErrorMessage(forCode:)` 仅在 `RemoteMonitorStore.swift:2513,2688` 两个 fork 路径调用，「无法分叉」文案在 fork 场景本身正确，此前子代理误报；该项从本批范围剔除）。
    - `RemoteKimiK15Support.swift:279` 的 MCP 开关成功文案改为：「已更新配置，将自动生效（如未生效可重载会话或新开会话）。」
    - `KimiBridgeClient+Features.swift:651` `saveGlobalAgentsMD` 在调用 `rest.saveAgentsMD` 前检查 `let gates = await rest.gates` 的 `serverVersion >= KimiVersion(major: 2, minor: 8)`，否则抛 `RemoteError("电脑端 Kimi Code 版本低于 2.8.0，不支持在线保存 AGENTS.md，请升级后重试。")`（不发网络请求）。检查 `saveAgentsMD` 会话级入口若共用该桥接方法则自动受保护；若有单独调用点一并加同样检查。
 
