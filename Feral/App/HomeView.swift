@@ -57,7 +57,7 @@ struct HomeView: View {
             if let computerStore = computer.store {
                 RemoteSessionSearchPanel(store: computerStore) { session in
                     isSearching = false
-                    computer.path.append(session)
+                    computer.path.append(.session(session))
                 }
             }
         }
@@ -130,7 +130,7 @@ struct HomeView: View {
     @ViewBuilder
     private var computerMoreItems: some View {
         if let store = computer.store {
-            if store.capabilities.readReceipts {
+            if store.capabilities.readReceipts || store.capabilities.localUnread {
                 Button {
                     showsCatchUp.toggle()
                 } label: {

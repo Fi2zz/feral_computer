@@ -7,24 +7,29 @@ import Testing
 struct RemoteSessionPathTests {
     @Test("把路径里的当前会话原地替换成新会话")
     func replacesCurrent() {
-        let path = [session("old"), session("current")]
+        let old = session("old")
+        let current = session("current")
+        let created = session("new")
+        let path: [ComputerRoute] = [.session(old), .session(current)]
 
         let updated = RemoteSessionPath.replacingCurrent(
-            in: path, currentID: "current", with: session("new")
+            in: path, currentID: "current", with: created
         )
 
-        #expect(updated.map(\.id) == ["old", "new"])
+        #expect(updated == [.session(old), .session(created)])
     }
 
     @Test("路径里找不到当前会话时追加新会话")
     func appendsWhenMissing() {
-        let path = [session("old")]
+        let old = session("old")
+        let created = session("new")
+        let path: [ComputerRoute] = [.session(old)]
 
         let updated = RemoteSessionPath.replacingCurrent(
-            in: path, currentID: "missing", with: session("new")
+            in: path, currentID: "missing", with: created
         )
 
-        #expect(updated.map(\.id) == ["old", "new"])
+        #expect(updated == [.session(old), .session(created)])
     }
 
     @Test("混合路由里只把匹配的最后一个会话路由原位替换，不动项目路由")

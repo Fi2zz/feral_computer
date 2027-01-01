@@ -20,7 +20,7 @@ final class ComputerHomeModel {
 
     private var lastComputerIDs: [RemoteProvider: String] = [:]
 
-    var path: [RemoteSession] = []
+    var path: [ComputerRoute] = []
 
     init(
         serverStore: RemoteServerStore = RemoteServerStore(),

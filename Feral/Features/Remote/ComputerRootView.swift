@@ -1,11 +1,11 @@
 import SwiftUI
 
-/// Computer 模式的导航栈：电脑会话列表 → 远程会话详情。
+/// Computer 模式的导航栈：项目列表 → 项目会话列表 → 远程会话详情。
 struct ComputerRootView: View {
     let store: RemoteMonitorStore?
     let isActive: Bool
     @Binding var showsCatchUp: Bool
-    @Binding var path: [RemoteSession]
+    @Binding var path: [ComputerRoute]
     let onRepair: () -> Void
     let onAddComputer: () -> Void
 
@@ -15,22 +15,34 @@ struct ComputerRootView: View {
                 store: store,
                 isActive: isActive,
                 showsCatchUp: $showsCatchUp,
-                onOpenSession: { path.append($0) },
+                onOpenProject: { path.append(.project($0)) },
+                onOpenSession: { path.append(.session($0)) },
                 onRepair: onRepair,
                 onAddComputer: onAddComputer
             )
-            .navigationDestination(for: RemoteSession.self) { session in
+            .navigationDestination(for: ComputerRoute.self) { route in
                 if let store {
-                    RemoteSessionView(
-                        store: store,
-                        session: session,
-                        onRepair: onRepair,
-                        onSessionCreated: { created in
-                            path = RemoteSessionPath.replacingCurrent(
-                                in: path, currentID: session.id, with: created
-                            )
-                        }
-                    )
+                    switch route {
+                    case .project(let project):
+                        RemoteSessionListView(
+                            store: store,
+                            project: project,
+                            showsCatchUp: $showsCatchUp,
+                            onOpenSession: { path.append(.session($0)) },
+                            onRepair: onRepair
+                        )
+                    case .session(let session):
+                        RemoteSessionView(
+                            store: store,
+                            session: session,
+                            onRepair: onRepair,
+                            onSessionCreated: { created in
+                                path = RemoteSessionPath.replacingCurrent(
+                                    in: path, currentID: session.id, with: created
+                                )
+                            }
+                        )
+                    }
                 }
             }
         }

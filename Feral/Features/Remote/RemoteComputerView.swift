@@ -1,7 +1,7 @@
 import FeralSharedCore
 import SwiftUI
 
-/// Computer 根页：远程会话列表。顶栏、搜索、电脑级菜单由 HomeView 统一绘制。
+/// Computer 第一层：远程项目列表。顶栏由 HomeView 统一绘制。
 struct RemoteComputerRootView: View {
     /// 激活任务的身份：可见性 + 当前 store 的电脑。
     /// 只 key `isActive` 时，切电脑或从零台电脑变成有电脑都不会重新触发连接。
@@ -13,6 +13,7 @@ struct RemoteComputerRootView: View {
     let store: RemoteMonitorStore?
     let isActive: Bool
     @Binding var showsCatchUp: Bool
+    let onOpenProject: (RemoteProjectRoute) -> Void
     let onOpenSession: (RemoteSession) -> Void
     let onRepair: () -> Void
     let onAddComputer: () -> Void
@@ -20,11 +21,12 @@ struct RemoteComputerRootView: View {
     var body: some View {
         Group {
             if let store {
-                RemoteSessionListView(
+                RemoteProjectListView(
                     store: store,
+                    showsCatchUp: $showsCatchUp,
+                    onOpenProject: onOpenProject,
                     onOpenSession: onOpenSession,
-                    onRepair: onRepair,
-                    showsCatchUp: $showsCatchUp
+                    onRepair: onRepair
                 )
             } else {
                 ContentUnavailableView {

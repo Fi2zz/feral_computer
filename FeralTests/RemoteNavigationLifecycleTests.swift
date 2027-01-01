@@ -26,8 +26,8 @@ struct RemoteNavigationLifecycleTests {
         parentID: nil
     )
 
-    @Test("从会话页返回列表页不会重新连接电脑")
-    func returningFromSessionDoesNotReconnect() async {
+    @Test("跨项目页与会话页多层往返不会重新连接电脑")
+    func navigatingProjectAndSessionLevelsDoesNotReconnect() async {
         let api = FakeRemoteAPI()
         api.infoHandler = { _, _ in RemoteServerInfo(version: "1", pid: 1, urls: nil) }
         api.sessionsHandler = { _ in [session] }
@@ -58,11 +58,24 @@ struct RemoteNavigationLifecycleTests {
         #expect(store.phase == .connected)
         let connections = api.infoCalls.count
 
-        box.path = [session]
+        let route = RemoteProjectRoute(id: "p", name: "A", directory: "/a")
+        box.path = [.project(route)]
+        await settle()
+        #expect(api.messagesCalls.isEmpty)
+        #expect(api.infoCalls.count == connections)
+
+        box.path = [.project(route), .session(session)]
         for _ in 0..<200 where api.messagesCalls.isEmpty {
             try? await Task.sleep(for: .milliseconds(10))
         }
         #expect(api.messagesCalls == ["s1"])
+        #expect(api.infoCalls.count == connections)
+
+        box.path = [.project(route)]
+        await settle()
+        #expect(store.phase == .connected)
+        #expect(api.infoCalls.count == connections)
+
         box.path = []
         await settle()
 
@@ -94,6 +107,7 @@ struct RemoteNavigationLifecycleTests {
                 store: store,
                 isActive: true,
                 showsCatchUp: .constant(false),
+                onOpenProject: { _ in },
                 onOpenSession: { _ in },
                 onRepair: {},
                 onAddComputer: {}
@@ -166,7 +180,7 @@ struct RemoteNavigationLifecycleTests {
 @MainActor
 @Observable
 private final class PathBox {
-    var path: [RemoteSession] = []
+    var path: [ComputerRoute] = []
 }
 
 private struct HarnessView: View {
