@@ -156,6 +156,122 @@ struct RemoteNavigationLifecycleTests {
         #expect(api.infoCalls.count > connections)
     }
 
+    @Test("connected 任务先消费深链并在成功跳转后返回，不额外拉项目")
+    func deepLinkConsumedBeforeLoadProjects() async {
+        var events: [String] = []
+        await RemoteProjectListView.runRootConnectedTask(
+            isConnected: { true },
+            projectsAreEmpty: { true },
+            consumeDeepLink: {
+                events.append("consume")
+                return self.session
+            },
+            loadProjects: {
+                events.append("load")
+            },
+            openSession: { opened in
+                events.append("open:\(opened.id)")
+            }
+        )
+        #expect(events == ["consume", "open:\(session.id)"])
+    }
+
+    @Test("深链挂起期间取消且下游忽略取消仍返回会话时，不跳转也不补拉项目")
+    func cancelledDeepLinkWithLateSessionDoesNotPushOrLoad() async {
+        let gate = ContinuationGate()
+        let openedCount = CounterBox()
+        let loadedCount = CounterBox()
+        let target = session
+
+        let task = Task { @MainActor in
+            await RemoteProjectListView.runRootConnectedTask(
+                isConnected: { true },
+                projectsAreEmpty: { true },
+                consumeDeepLink: {
+                    await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+                        gate.resume = { continuation.resume() }
+                    }
+                    return target
+                },
+                loadProjects: {
+                    loadedCount.count += 1
+                },
+                openSession: { _ in
+                    openedCount.count += 1
+                }
+            )
+        }
+
+        for _ in 0..<500 where gate.resume == nil {
+            await Task.yield()
+        }
+        #expect(gate.resume != nil)
+        task.cancel()
+        gate.resume?()
+        await task.value
+
+        #expect(openedCount.count == 0)
+        #expect(loadedCount.count == 0)
+    }
+
+    @Test("深链挂起期间取消且返回 nil 时不补拉项目")
+    func cancelledDeepLinkWithNilResultDoesNotLoadProjects() async {
+        let gate = ContinuationGate()
+        let loadedCount = CounterBox()
+
+        let task = Task { @MainActor in
+            await RemoteProjectListView.runRootConnectedTask(
+                isConnected: { true },
+                projectsAreEmpty: { true },
+                consumeDeepLink: {
+                    await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+                        gate.resume = { continuation.resume() }
+                    }
+                    return nil
+                },
+                loadProjects: {
+                    loadedCount.count += 1
+                },
+                openSession: { _ in }
+            )
+        }
+
+        for _ in 0..<500 where gate.resume == nil {
+            await Task.yield()
+        }
+        #expect(gate.resume != nil)
+        task.cancel()
+        gate.resume?()
+        await task.value
+
+        #expect(loadedCount.count == 0)
+    }
+
+    @Test("无深链时仅在已连接且项目为空时兜底 loadProjects")
+    func loadProjectsFallbackOnlyWhenNeeded() async {
+        func run(connected: Bool, projectsEmpty: Bool) async -> (consume: Int, load: Int) {
+            let consumeCount = CounterBox()
+            let loadCount = CounterBox()
+            await RemoteProjectListView.runRootConnectedTask(
+                isConnected: { connected },
+                projectsAreEmpty: { projectsEmpty },
+                consumeDeepLink: {
+                    consumeCount.count += 1
+                    return nil
+                },
+                loadProjects: {
+                    loadCount.count += 1
+                },
+                openSession: { _ in }
+            )
+            return (consumeCount.count, loadCount.count)
+        }
+
+        #expect(await run(connected: true, projectsEmpty: true) == (consume: 1, load: 1))
+        #expect(await run(connected: true, projectsEmpty: false) == (consume: 1, load: 0))
+        #expect(await run(connected: false, projectsEmpty: true) == (consume: 0, load: 0))
+    }
+
     private func settle() async {
         try? await Task.sleep(for: .milliseconds(300))
     }
@@ -175,6 +291,14 @@ struct RemoteNavigationLifecycleTests {
         window.isHidden = false
         return window
     }
+}
+
+private final class ContinuationGate: @unchecked Sendable {
+    var resume: (() -> Void)?
+}
+
+private final class CounterBox: @unchecked Sendable {
+    var count = 0
 }
 
 @MainActor

@@ -130,7 +130,7 @@ struct HomeView: View {
     @ViewBuilder
     private var computerMoreItems: some View {
         if let store = computer.store {
-            if store.capabilities.readReceipts || store.capabilities.localUnread {
+            if (store.capabilities.readReceipts || store.capabilities.localUnread) && !store.showsArchived {
                 Button {
                     showsCatchUp.toggle()
                 } label: {

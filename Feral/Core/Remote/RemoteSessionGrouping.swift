@@ -51,6 +51,15 @@ nonisolated enum RemoteSessionGrouping {
         session.projectID.isEmpty ? session.directory : session.projectID
     }
 
+    /// Catch Up 与归档互斥：归档模式优先，两层列表共用这一判断保证口径一致。
+    static func isCatchUpActive(
+        showsCatchUp: Bool,
+        supportsUnread: Bool,
+        showsArchived: Bool
+    ) -> Bool {
+        showsCatchUp && supportsUnread && !showsArchived
+    }
+
     /// 两层列表第一层项目条目：已注册项目按服务器顺序在前（可含空项目），未归属会话按首次出现追加兜底组。
     static func projectEntries(
         sessions: [RemoteSession],

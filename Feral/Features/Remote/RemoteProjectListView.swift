@@ -58,12 +58,36 @@ struct RemoteProjectListView: View {
         self.onRepair = onRepair
     }
 
+    /// 第一层 connected 任务：先消费深链，在 await 后检查取消，未跳转时再按需兜底拉项目。
+    /// 避免任务被取消（或下游吞掉 CancellationError 仍返回）后吞掉一次性深链或错压当前导航栈。
+    @MainActor
+    static func runRootConnectedTask(
+        isConnected: () -> Bool,
+        projectsAreEmpty: () -> Bool,
+        consumeDeepLink: () async -> RemoteSession?,
+        loadProjects: () async -> Void,
+        openSession: (RemoteSession) -> Void
+    ) async {
+        guard isConnected(), !Task.isCancelled else { return }
+        if let session = await consumeDeepLink() {
+            guard !Task.isCancelled else { return }
+            openSession(session)
+            return
+        }
+        guard !Task.isCancelled, isConnected(), projectsAreEmpty() else { return }
+        await loadProjects()
+    }
+
     private var supportsUnread: Bool {
         store.capabilities.readReceipts || store.capabilities.localUnread
     }
 
     private var catchUpActive: Bool {
-        showsCatchUp && supportsUnread
+        RemoteSessionGrouping.isCatchUpActive(
+            showsCatchUp: showsCatchUp,
+            supportsUnread: supportsUnread,
+            showsArchived: store.showsArchived
+        )
     }
 
     private var candidateSessions: [RemoteSession] {
@@ -215,13 +239,13 @@ struct RemoteProjectListView: View {
         }
         .refreshable { await store.refresh() }
         .task(id: store.phase) {
-            guard store.phase == .connected else { return }
-            if store.projects.isEmpty {
-                await store.loadProjects()
-            }
-            if let session = await store.consumePendingDeepLinkIfNeeded() {
-                onOpenSession(session)
-            }
+            await RemoteProjectListView.runRootConnectedTask(
+                isConnected: { store.phase == .connected },
+                projectsAreEmpty: { store.projects.isEmpty },
+                consumeDeepLink: { await store.consumePendingDeepLinkIfNeeded() },
+                loadProjects: { await store.loadProjects() },
+                openSession: onOpenSession
+            )
         }
         .sheet(item: $browsingFiles) { target in
             NavigationStack {

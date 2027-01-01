@@ -115,6 +115,45 @@ struct RemoteProjectEntriesTests {
         #expect(RemoteSessionGrouping.sessions(forGroupID: "gone", in: afterMove).isEmpty)
     }
 
+    @Test("归档优先于 Catch Up：两层共用 isCatchUpActive 时归档计数与列表一致")
+    func archiveOverridesCatchUpAcrossBothLevels() {
+        #expect(RemoteSessionGrouping.isCatchUpActive(
+            showsCatchUp: true, supportsUnread: true, showsArchived: false
+        ) == true)
+        #expect(RemoteSessionGrouping.isCatchUpActive(
+            showsCatchUp: true, supportsUnread: false, showsArchived: false
+        ) == false)
+        #expect(RemoteSessionGrouping.isCatchUpActive(
+            showsCatchUp: false, supportsUnread: true, showsArchived: false
+        ) == false)
+        #expect(RemoteSessionGrouping.isCatchUpActive(
+            showsCatchUp: true, supportsUnread: true, showsArchived: true
+        ) == false)
+
+        // 归档 + Catch Up 开关同时为 true：第一层归档条目数必须与第二层会话数一致
+        let archived = [
+            session(id: "a1", projectID: "p1", directory: "/p1", idle: 100, viewed: 200),
+            session(id: "a2", projectID: "p1", directory: "/p1", idle: 300, viewed: 0),
+        ]
+        let projects = [project(id: "p1", name: "P1", directory: "/p1")]
+        let active = RemoteSessionGrouping.isCatchUpActive(
+            showsCatchUp: true, supportsUnread: true, showsArchived: true
+        )
+        let entries = RemoteSessionGrouping.projectEntries(
+            sessions: archived, projects: projects, includeEmptyProjects: false
+        )
+        let levelTwo = RemoteSessionGrouping.sessions(
+            forGroupID: "p1",
+            in: archived,
+            showsCatchUp: active,
+            supportsUnread: true,
+            attentionSessionIDs: []
+        )
+        let levelOneIDs = entries.first?.sessions.map(\.id)
+        #expect(levelOneIDs == ["a1", "a2"])
+        #expect(levelTwo.map(\.id) == levelOneIDs)
+    }
+
     private func session(
         id: String,
         projectID: String,

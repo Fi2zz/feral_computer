@@ -39,14 +39,18 @@ struct RemoteSessionListView: View {
     }
 
     private var catchUpActive: Bool {
-        showsCatchUp && supportsUnread
+        RemoteSessionGrouping.isCatchUpActive(
+            showsCatchUp: showsCatchUp,
+            supportsUnread: supportsUnread,
+            showsArchived: store.showsArchived
+        )
     }
 
     private var projectSessions: [RemoteSession] {
         RemoteSessionGrouping.sessions(
             forGroupID: project.id,
             in: store.showsArchived ? store.archivedSessions : store.sessions,
-            showsCatchUp: showsCatchUp,
+            showsCatchUp: catchUpActive,
             supportsUnread: supportsUnread,
             attentionSessionIDs: store.attentionSessionIDs
         )
@@ -127,7 +131,7 @@ struct RemoteSessionListView: View {
                 }
 
                 Menu {
-                    if supportsUnread {
+                    if supportsUnread && !store.showsArchived {
                         Button {
                             showsCatchUp.toggle()
                         } label: {
@@ -269,6 +273,7 @@ struct RemoteSessionListView: View {
                 if let created {
                     onOpenSession(created)
                 } else {
+                    // 同样的错误第二次出现时 onChange 不会再触发，这里主动提示。
                     toast.show(store.sessionActionError ?? "操作失败")
                 }
             }
