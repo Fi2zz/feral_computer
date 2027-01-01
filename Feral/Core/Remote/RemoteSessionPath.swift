@@ -14,4 +14,20 @@ nonisolated enum RemoteSessionPath {
         updated[index] = session
         return updated
     }
+
+    static func replacingCurrent(
+        in path: [ComputerRoute],
+        currentID: String,
+        with session: RemoteSession
+    ) -> [ComputerRoute] {
+        guard let index = path.lastIndex(where: { route in
+            if case .session(let s) = route { return s.id == currentID }
+            return false
+        }) else {
+            return path + [.session(session)]
+        }
+        var updated = path
+        updated[index] = .session(session)
+        return updated
+    }
 }

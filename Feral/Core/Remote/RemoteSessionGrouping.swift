@@ -19,7 +19,7 @@ nonisolated enum RemoteSessionGrouping {
         var buckets: [String: [RemoteSession]] = [:]
 
         for session in sessions {
-            let key = session.projectID.isEmpty ? session.directory : session.projectID
+            let key = groupKey(for: session)
             if buckets[key] == nil {
                 order.append(key)
             }
@@ -45,6 +45,80 @@ nonisolated enum RemoteSessionGrouping {
                 return lhs.offset < rhs.offset
             }
             .map(\.element)
+    }
+
+    static func groupKey(for session: RemoteSession) -> String {
+        session.projectID.isEmpty ? session.directory : session.projectID
+    }
+
+    /// 两层列表第一层项目条目：已注册项目按服务器顺序在前（可含空项目），未归属会话按首次出现追加兜底组。
+    static func projectEntries(
+        sessions: [RemoteSession],
+        projects: [RemoteProject],
+        pinnedProjects: Set<String> = [],
+        includeEmptyProjects: Bool = true
+    ) -> [RemoteSessionProjectGroup] {
+        var buckets: [String: [RemoteSession]] = [:]
+        var allKeysInOrder: [String] = []
+        for session in sessions {
+            let key = groupKey(for: session)
+            if buckets[key] == nil {
+                allKeysInOrder.append(key)
+            }
+            buckets[key, default: []].append(session)
+        }
+
+        let knownIDs = Set(projects.map(\.id))
+        var registered: [RemoteSessionProjectGroup] = []
+        var seenProjectIDs: Set<String> = []
+        for project in projects {
+            guard seenProjectIDs.insert(project.id).inserted else { continue }
+            let groupSessions = buckets[project.id] ?? []
+            if !includeEmptyProjects && groupSessions.isEmpty { continue }
+            registered.append(
+                RemoteSessionProjectGroup(
+                    id: project.id,
+                    name: project.displayName,
+                    directory: project.directory,
+                    sessions: groupSessions
+                )
+            )
+        }
+
+        let fallback = allKeysInOrder
+            .filter { !knownIDs.contains($0) }
+            .map { key -> RemoteSessionProjectGroup in
+                let bucket = buckets[key] ?? []
+                return RemoteSessionProjectGroup(
+                    id: key,
+                    name: fallbackName(for: bucket),
+                    directory: bucket.first?.directory ?? "",
+                    sessions: bucket
+                )
+            }
+
+        let base = registered + fallback
+        return base.enumerated()
+            .sorted { lhs, rhs in
+                let leftPinned = pinnedProjects.contains(lhs.element.id)
+                let rightPinned = pinnedProjects.contains(rhs.element.id)
+                if leftPinned != rightPinned { return leftPinned }
+                return lhs.offset < rhs.offset
+            }
+            .map(\.element)
+    }
+
+    /// 项目内会话列表：按 groupKey 过滤；仅当 supportsUnread 且开启 showsCatchUp 时收窄到未读或需关注会话。
+    static func sessions(
+        forGroupID groupID: String,
+        in sessions: [RemoteSession],
+        showsCatchUp: Bool = false,
+        supportsUnread: Bool = false,
+        attentionSessionIDs: Set<String> = []
+    ) -> [RemoteSession] {
+        let scoped = sessions.filter { groupKey(for: $0) == groupID }
+        guard showsCatchUp && supportsUnread else { return scoped }
+        return scoped.filter { $0.isUnread || attentionSessionIDs.contains($0.id) }
     }
 
     private static func fallbackName(for sessions: [RemoteSession]) -> String {

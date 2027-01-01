@@ -27,6 +27,43 @@ struct RemoteSessionPathTests {
         #expect(updated.map(\.id) == ["old", "new"])
     }
 
+    @Test("混合路由里只把匹配的最后一个会话路由原位替换，不动项目路由")
+    func replacesOnlyMatchingSessionRouteInMixedPath() {
+        let route = RemoteProjectRoute(id: "p1", name: "P1", directory: "/p1")
+        let first = session("a")
+        let current = session("c")
+        let created = session("n")
+        let path: [ComputerRoute] = [.project(route), .session(first), .session(current)]
+
+        let updated = RemoteSessionPath.replacingCurrent(
+            in: path, currentID: "c", with: created
+        )
+
+        #expect(updated == [.project(route), .session(first), .session(created)])
+    }
+
+    @Test("混合路由找不到目标会话时追加到末尾并保留项目路由")
+    func appendsSessionRouteWhenCurrentMissingInMixedPath() {
+        let route = RemoteProjectRoute(id: "p1", name: "P1", directory: "/p1")
+        let created = session("n")
+        let path: [ComputerRoute] = [.project(route)]
+
+        let updated = RemoteSessionPath.replacingCurrent(
+            in: path, currentID: "missing", with: created
+        )
+
+        #expect(updated == [.project(route), .session(created)])
+    }
+
+    @Test("项目标题优先取 store.projects 最新名，找不到项目回退路由名")
+    func resolvedNamePrefersLatestProjectNameAndFallsBack() {
+        let route = RemoteProjectRoute(id: "p1", name: "旧名", directory: "/p1")
+        #expect(route.resolvedName(in: [
+            RemoteProject(id: "p1", name: "新名", directory: "/p1")
+        ]) == "新名")
+        #expect(route.resolvedName(in: []) == "旧名")
+    }
+
     private func session(_ id: String) -> RemoteSession {
         RemoteSession(
             id: id,
